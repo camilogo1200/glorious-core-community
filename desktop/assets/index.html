@@ -1,0 +1,567 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Glorious Core Community</title>
+    <link rel="icon" type="image/png" sizes="64x64" href="devices/app-icon.png" />
+    <link rel="stylesheet" href="style.css" />
+    <link rel="stylesheet" href="workspace.css" />
+    <link rel="stylesheet" href="devices.css" />
+    <script type="module" src="bundle.js"></script>
+  </head>
+  <body class="choosing">
+    <dialog id="accessPause" aria-labelledby="pauseTitle" aria-describedby="pauseReason">
+      <h2 id="pauseTitle">Keyboard access paused</h2>
+      <p id="pauseReason"></p>
+      <p>Community will check again automatically. To prevent this at sign-in, turn off Glorious CORE in Windows Settings → Apps → Startup.</p>
+      <button id="retryAccess">Check again</button>
+    </dialog>
+    <dialog id="splash" aria-label="Glorious Core Community · Built by the community">
+      <button aria-label="Dismiss splash screen"><img alt="" draggable="false" /></button>
+    </dialog>
+    <dialog id="splashPicker" aria-labelledby="splashTitle">
+      <form method="dialog">
+        <h2 id="splashTitle">Splash screen</h2>
+        <div id="splashChoices" role="radiogroup" aria-labelledby="splashTitle"></div>
+        <div class="line">
+          <label><input type="checkbox" id="splashEnabled" />Show at launch</label>
+          <div class="line">
+            <button type="button" id="splashPreview">Preview</button>
+            <button type="button" id="splashCancel">Cancel</button>
+            <button id="splashSave">Save</button>
+          </div>
+        </div>
+        <p role="alert" hidden></p>
+      </form>
+    </dialog>
+    <section id="devices" aria-label="Connected devices" hidden>
+      <div class="device-bar">
+        <button class="device-line" data-splash-picker title="Splash screen" aria-label="Glorious Core Community · Splash screen">
+          <img class="device-mark" src="devices/app-icon.png" alt="" width="32" height="32" draggable="false" />
+          <strong>Glorious Core Community</strong>
+        </button>
+        <div class="device-line">
+          <button id="connectionHelp"><span data-symbol="help"></span>Connection help</button>
+          <button id="deviceTheme" title="Switch appearance" aria-label="Switch appearance">
+            <span data-symbol="sun"></span><span data-symbol="moon"></span>
+          </button>
+        </div>
+      </div>
+      <div class="device-stage">
+        <div id="disconnected" hidden>
+          <img class="pause-icon" src="devices/app-icon.png" width="64" height="64" alt="" />
+          <div class="plug-art" aria-hidden="true">
+            <div class="connector"></div>
+            <img src="devices/unplugged.png" alt="" />
+          </div>
+          <h1 id="discoveryTitle" role="status"></h1>
+          <p id="connectionTip"></p>
+          <button id="rescan" class="device-primary"><span data-symbol="again"></span><span id="rescanLabel">Search again</span></button>
+          <button id="cancelScan" hidden>Cancel</button>
+        </div>
+        <div id="deviceList" hidden>
+          <div class="device-heading">
+            <h1 id="deviceTitle">Choose a device</h1>
+            <span id="deviceCount" role="status"></span>
+          </div>
+          <div id="deviceCards"></div>
+          <div id="missingKeyboard" hidden>
+            <h2>No keyboard detected</h2>
+            <p>Use a USB cable or plug in the 2.4 GHz receiver.</p>
+            <button id="findKeyboard"><span data-symbol="again"></span>Search again</button>
+          </div>
+        </div>
+        <div id="discoveryError" role="alert" hidden><span></span><button id="retryScan">Search again</button></div>
+        <span id="openingDevice" role="status" hidden>Opening device…</span>
+      </div>
+      <dialog id="helpDialog" aria-labelledby="helpTitle">
+        <form method="dialog">
+          <h2 id="helpTitle">Connection help</h2>
+          <div class="method"><span data-symbol="wire"></span><div><strong>USB cable</strong><p>Plug the keyboard directly into your computer. Use a data cable and switch to wired mode.</p></div></div>
+          <div class="method"><span data-symbol="receiver"></span><div><strong>2.4 GHz receiver</strong><p>Plug in the receiver, switch to 2.4 GHz and press a key to wake the keyboard.</p></div></div>
+          <p>For lighting changes, connect by USB. The receiver only reports battery level.</p>
+          <details id="manualRecovery">
+            <summary>GMMK 3 PRO HE 75% factory reset</summary>
+            <p>This erases profiles and settings on the keyboard. Hold Fn + Esc, then add F1 + F3 + F5. Keep all five keys down for about 10 seconds.</p>
+          </details>
+          <label id="separateOption" hidden><input type="checkbox" id="separateReceiver" />Receiver belongs to a second keyboard</label>
+          <button class="device-primary" autofocus>Done</button>
+        </form>
+      </dialog>
+      <dialog id="mouseDialog" aria-labelledby="mouseTitle">
+        <form method="dialog">
+          <h2 id="mouseTitle"></h2>
+          <img src="devices/mouse.png" alt="" />
+          <dl id="mouseDetails"></dl>
+          <button class="device-primary" autofocus>Done</button>
+        </form>
+      </dialog>
+    </section>
+    <template id="deviceCard">
+      <button class="device-choice">
+        <span class="choice-top">
+          <span class="device-line"><span class="choice-kind"></span><span class="choice-type"></span></span>
+          <span class="device-line charge"><span class="charge-meter" aria-hidden="true"><i></i></span><span class="charge-value"></span></span>
+        </span>
+        <span class="choice-art"><img alt="" /></span>
+        <span class="choice-info">
+          <span><strong></strong><span class="choice-description"></span></span>
+          <span class="choice-open" data-symbol="right"></span>
+        </span>
+      </button>
+    </template>
+    <header>
+      <button class="identity" id="keyboardPicker" popovertarget="keyboardMenu" aria-label="Keyboards">
+        <span class="icon"
+          ><svg viewBox="0 0 24 24">
+            <rect x="2" y="5" width="20" height="14" rx="3" />
+            <path d="M6 10h.2m3.8 0h.2m3.8 0h.2m3.8 0h.2M8 14h8" /></svg
+        ></span>
+        <div><strong>GMMK 3 PRO HE 75</strong><small>Lighting</small></div>
+        <span aria-hidden="true">⌄</span>
+      </button>
+      <nav class="seg" id="navigation" aria-label="Workspace">
+        <button class="active" data-page="lighting">Lighting</button
+        ><button data-page="power">Power</button><button data-page="device">Device</button>
+      </nav>
+      <div class="right">
+        <button id="battery" popovertarget="glance">Battery</button><button id="connect">USB</button
+        ><button
+          id="theme"
+          class="icon"
+          title="Switch light or dark appearance"
+          aria-label="Switch appearance"
+        >
+          <svg viewBox="0 0 24 24">
+            <circle cx="12" cy="12" r="4" />
+            <path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5" />
+          </svg>
+        </button>
+      </div>
+    </header>
+    <main id="lighting">
+      <section id="stage" aria-label="Keyboard preview">
+        <div class="tools">
+          <div class="line">
+            <button class="icon" title="Reset camera" aria-label="Reset camera" id="reset">
+              <svg viewBox="0 0 24 24"><path d="M4 10a8 8 0 1 1 1 7M4 4v6h6" /></svg>
+            </button>
+            <div id="views" class="seg">
+              <button id="top">Top</button><button class="active" id="orbit">3D</button>
+            </div>
+          </div>
+          <label>All lights <input type="checkbox" id="master" checked /></label>
+        </div>
+        <div id="viewport">
+          <canvas
+            id="canvas"
+            aria-label="3D keyboard. Drag to orbit or use arrow keys."
+            tabindex="0"
+          ></canvas>
+          <div id="message" role="status">Loading keyboard…</div>
+          <svg id="selection" aria-hidden="true"><path /></svg>
+          <span id="tag" hidden></span>
+          <div id="sidePicker" hidden>
+            <div id="leftLEDs" role="group" aria-label="Left bar">
+              <strong>Left</strong>
+              <canvas aria-hidden="true" title="Blended left bar · Click to select an LED"></canvas>
+            </div>
+            <div id="rightLEDs" role="group" aria-label="Right bar">
+              <strong>Right</strong>
+              <canvas aria-hidden="true" title="Blended right bar · Click to select an LED"></canvas>
+            </div>
+          </div>
+          <div id="angle" hidden></div>
+        </div>
+        <div id="zones"></div>
+        <div id="hint">Drag to orbit. Click a key or a side light to edit its colour.</div>
+        <footer>
+          <span id="metrics">Loading settings…</span><button id="undo" disabled>Undo last change</button>
+        </footer>
+      </section>
+      <aside>
+        <div id="lookEditor" hidden>
+          <div class="line">
+            <h2>Keyboard look</h2>
+            <button id="doneLook" class="minor">Done</button>
+          </div>
+          <p class="note">Changes only the 3D preview.</p>
+          <p class="warning" id="lookMessage"></p>
+          <div id="lookPresets"></div>
+          <div id="parts" class="card"></div>
+          <button id="defaultLook" class="minor wide">Use profile finish</button>
+        </div>
+        <div id="diagnostic" class="card" hidden>
+          <h2 id="trialName"></h2>
+          <p id="trialText"></p>
+          <div id="observations">
+            <button id="match">Matches</button><button id="dark">No light</button>
+            <button id="neighbour">Wrong key</button><button id="other">Other colour</button>
+          </div>
+          <label>Observed <input type="color" id="observed" /></label>
+          <button id="stop">Stop and restore lighting</button>
+        </div>
+        <div id="editor">
+          <div class="card line">
+            <div>
+              <h2 id="zoneTitle">Side lights</h2>
+              <small id="zoneHint">Key backlight</small>
+            </div>
+            <input aria-label="Enable selected lights" type="checkbox" checked id="enable" />
+          </div>
+          <div class="card">
+            <label for="brightness">Brightness <output id="percent"></output></label
+            ><input id="brightness" type="range" min="0" max="100" step="1" />
+            <div id="levels"></div>
+            <small id="rgb"></small>
+          </div>
+          <div class="card">
+            <label for="colour">Colour</label>
+            <div id="swatches"></div>
+            <div class="line choice">
+              <button id="cycle">
+                <span class="dot rainbow"></span><span id="multiLabel">Cycle</span></button
+              ><label class="hex"
+                ><input type="color" aria-label="Custom colour" id="colour" /><span id="hex"></span
+              ></label>
+            </div>
+          </div>
+          <div class="card">
+            <div>Effect</div>
+            <div id="effects"></div>
+          </div>
+          <div class="card" id="speedCard">
+            <label for="speed">Speed <output id="speedLabel"></output></label
+            ><input id="speed" type="range" min="0" max="100" step="1" />
+          </div>
+          <div class="card" id="perKey" hidden>
+            <div class="line">
+              <button id="inherit">Use key backlight</button><button id="test">Test LED</button>
+            </div>
+            <small id="testHint"></small>
+          </div>
+          <div class="card">
+            <div>Keyboard finish</div>
+            <div class="seg" id="finish">
+              <button class="active">Clay</button><button>Graphite</button><button>Silver</button>
+            </div>
+          </div>
+        </div>
+      </aside>
+    </main>
+    <main id="power" class="workspace" hidden>
+      <section class="scroll">
+        <div class="content">
+          <div class="line pageHeading">
+            <h1>Power</h1>
+            <div class="seg" id="powerTabs" aria-label="Power views">
+              <button class="active" id="reportTab">Battery</button><button id="sleepTab">Sleep</button>
+            </div>
+          </div>
+          <div id="batteryPage">
+            <p class="subtitle">
+              Track charge, see when the keyboard was connected and estimate time remaining.
+            </p>
+            <div class="line ranges">
+              <div class="seg" id="ranges">
+                <button>Since full charge</button><button>Today</button
+                ><button class="active">7 days</button>
+              </div>
+              <button class="minor" id="refreshPower">Check now</button>
+            </div>
+            <article class="report">
+              <div class="headline">
+                <strong id="powerLevel" class="number">—</strong>
+                <div>
+                  <h2 id="powerEstimate">Looking for readings…</h2>
+                  <small id="powerReason"></small>
+                </div>
+              </div>
+              <div class="legend">
+                <span>Measured</span><span>Gap</span><span>Forecast</span><span>USB connected</span>
+              </div>
+              <div id="plot" class="plot"></div>
+              <div class="line">
+                <small id="rangeNote"></small><button class="link" id="readings">View readings</button>
+              </div>
+            </article>
+            <div class="duo">
+              <article>
+                <h2>Usage</h2>
+                <dl id="usage"></dl>
+              </article>
+              <article>
+                <h2>Estimated runtime</h2>
+                <dl id="scenarios"></dl>
+                <small>Based on recorded wireless use at each brightness.</small>
+              </article>
+            </div>
+            <div id="batteryError" role="status" class="warning"></div>
+          </div>
+          <div id="sleepPage" hidden>
+            <p class="subtitle">Shorten the idle timeout to reduce the time the lights stay on.</p>
+            <article>
+              <div class="line">
+                <h2>Wireless idle timers</h2>
+                <button class="minor" id="wirelessIdle">Set both to 2 min</button>
+              </div>
+              <div class="timeline" id="timeline"></div>
+              <small>Both wireless modes may use the same timer. Setting them together leaves deep sleep and USB unchanged.</small>
+            </article>
+            <div class="line ranges">
+              <div class="seg" id="links">
+                <button class="active">2.4 GHz</button><button>Bluetooth</button
+                ><button>USB cable</button>
+              </div>
+              <button class="minor" id="reloadTimers">Refresh</button>
+            </div>
+            <article class="list">
+              <label
+                ><span>Idle timeout<small id="idleHint">Time since the last key press</small></span
+                ><select id="idleTimer"></select
+              ></label>
+              <label
+                ><span
+                  >Deep sleep <em>Experimental</em><small id="deepHint">The firmware may ignore this value.</small></span
+                ><select id="deepTimer"></select
+              ></label>
+            </article>
+            <p class="note">
+              Changes are sent immediately over USB. Opening Glorious CORE can reset these timers.
+            </p>
+            <p id="timerStatus" role="status"></p>
+          </div>
+        </div>
+      </section>
+      <aside>
+        <div class="card">
+          <div class="line">Now <span id="powerSource"></span></div>
+          <progress max="100" id="levelBar" aria-label="Battery charge"></progress>
+          <dl id="currentBattery"></dl>
+        </div>
+        <div id="batteryOptions">
+          <div class="card">
+            <h2>Reminders</h2>
+            <label
+              ><span>Low battery<small>At 20%</small></span
+              ><input type="checkbox" id="low"
+            /></label>
+            <label
+              ><span>Almost empty<small>At 5%</small></span
+              ><input type="checkbox" id="critical"
+            /></label>
+            <label
+              ><span>Fully charged<small>When it reaches 100%</small></span
+              ><input type="checkbox" id="full"
+            /></label>
+            <small>While the app is running, including when minimized.</small>
+          </div>
+          <div class="card">
+            <label
+              ><span>Keep battery history<small>Checks every 5 minutes</small></span
+              ><input type="checkbox" id="keep" /></label
+            ><small>Stored on this computer. No keystrokes are recorded.</small>
+            <button class="link" id="clearHistory">Clear history</button>
+          </div>
+          <small
+            >Percentages are estimates from the 2.4 GHz receiver. A USB cable alone cannot report a
+            reliable percentage.</small
+          >
+        </div>
+        <div id="sleepOptions" hidden>
+          <div class="card">
+            <h2>This keyboard</h2>
+            <dl id="timerDevice"></dl>
+          </div>
+          <div class="card">
+            <h2>Previous timers</h2>
+            <p id="previousTimers"></p>
+            <button class="minor wide" id="restoreTimers">Restore previous timers</button>
+          </div>
+        </div>
+      </aside>
+    </main>
+    <main id="device" class="workspace" hidden>
+      <section class="scroll">
+        <div class="content">
+          <div class="line pageHeading">
+            <h1>Device</h1>
+            <button class="minor" id="inspect">Refresh</button>
+          </div>
+          <p class="subtitle">Manage your keyboard, connections and diagnostics.</p>
+          <article>
+            <div class="line">
+              <div class="identityLine">
+                <span class="icon" id="modelIcon"></span>
+                <div>
+                  <h2 id="modelName">GMMK 3 PRO HE 75 Wireless</h2>
+                  <small>Hall effect · ANSI layout</small>
+                </div>
+              </div>
+              <button class="link" id="rename">Rename</button>
+            </div>
+            <dl class="specs" id="deviceSpecs"></dl>
+          </article>
+          <article id="recovery" class="line">
+            <div>
+              <h2>Keyboard recovery</h2>
+              <small id="recoveryHint" role="status"></small>
+            </div>
+            <div class="line">
+              <button class="minor" id="reapplyLighting" disabled>Reapply lighting</button>
+              <button class="minor" id="openReset" aria-haspopup="dialog">Factory reset…</button>
+            </div>
+          </article>
+          <article id="connections" class="list"></article>
+          <p id="deviceError" class="warning" role="status"></p>
+          <article>
+            <div class="line">
+              <h2>Activity</h2>
+              <button class="link" id="clearFrames">Clear</button>
+            </div>
+            <div id="frames" tabindex="0"></div>
+          </article>
+        </div>
+      </section>
+      <aside>
+        <div class="card">
+          <h2>Appearance</h2>
+          <label><span>Light mode</span><input type="checkbox" id="lightMode" /></label
+          ><button class="minor wide" id="customize">Change keyboard look</button>
+          <button class="minor wide" data-splash-picker>Splash screen</button>
+        </div>
+        <div class="card">
+          <h2>Diagnostics</h2>
+          <label
+            ><span>Dry run<small>Preview lighting edits without saving or sending</small></span
+            ><input type="checkbox" id="dryRun"
+          /></label>
+          <label
+            ><span>Frame log<small>Keep the last 200 frames in memory</small></span
+            ><input type="checkbox" id="frameLog"
+          /></label>
+          <small
+            >Expand a frame to inspect all bytes. Dry run edits are discarded when you leave dry
+            run.</small
+          >
+        </div>
+        <div class="card">
+          <h2>About</h2>
+          <p>Glorious Core Community <span id="appVersion"></span></p>
+          <small>Independent project. Unaffiliated with Glorious.</small
+          ><button class="link" id="notes">Protocol notes</button>
+        </div>
+      </aside>
+    </main>
+    <div id="keyboardMenu" popover class="flyout">
+      <small>Keyboards</small
+      ><button class="menuRow" id="openDevice"><span id="menuModel"></span><span>✓</span></button
+      ><button class="menuRow" id="discover">All devices…</button
+      ><button class="menuRow" id="openLook">Change how it looks…</button>
+    </div>
+    <div id="glance" popover class="flyout">
+      <div class="headline">
+        <strong id="glanceLevel" class="number">—</strong>
+        <div>
+          <h2 id="glanceEstimate"></h2>
+          <small id="glanceSource"></small>
+        </div>
+      </div>
+      <div class="plot" id="miniPlot"></div>
+      <dl id="glanceDetails"></dl>
+      <div class="line">
+        <button class="link" id="openPower">Open battery report</button
+        ><button class="link" id="raw">Readings</button>
+      </div>
+    </div>
+    <div id="notice" role="status" hidden><span></span><button id="dismiss">Dismiss</button></div>
+    <dialog id="resetDialog" aria-labelledby="resetTitle" aria-describedby="resetWarning resetStatus">
+      <h2 id="resetTitle">Reset to factory settings?</h2>
+      <div id="resetDetails">
+        <p id="resetWarning">
+          This erases all profiles on <strong id="resetName"></strong>, including key bindings,
+          lighting and sleep settings. Your saved lighting stays on this PC.
+        </p>
+        <div id="resetShortcut">
+          <strong>If USB doesn’t respond</strong>
+          <p>Hold <kbd>Fn</kbd> + <kbd>Esc</kbd>, then add <kbd>F1</kbd> + <kbd>F3</kbd> + <kbd>F5</kbd>.
+            Keep all five keys down for about 10 seconds.</p>
+        </div>
+        <label id="resetConsent">
+          <input type="checkbox" id="acceptReset" />
+          I understand this will erase my onboard profiles.
+        </label>
+      </div>
+      <p id="resetStatus" role="status"></p>
+      <div class="line">
+        <button id="cancelReset" autofocus>Cancel</button>
+        <button id="sendReset" class="danger" disabled>Reset via USB</button>
+      </div>
+    </dialog>
+    <dialog id="confirmClear">
+      <form method="dialog">
+        <h2>Clear battery history?</h2>
+        <p>This removes all saved readings on this computer. Lighting and reminders are preserved.</p>
+        <div class="line">
+          <button autofocus value="cancel">Cancel</button
+          ><button class="danger" value="clear">Clear history</button>
+        </div>
+      </form>
+    </dialog>
+    <dialog id="about">
+      <form method="dialog">
+        <div class="line">
+          <h2>Protocol notes</h2>
+          <button>Close</button>
+        </div>
+        <p>
+          USB control uses the GMMK 3 PRO HE 75 ANSI vendor interface. The keyboard receives lighting
+          presets, a complete overlay for individual keys and sleep timers. A factory reset requires
+          separate confirmation. A successful transfer cannot confirm the LEDs or reset outcome.
+        </p>
+        <p>
+          The receiver supplies provisional charge estimates. A zero or stale reading is excluded.
+          Bluetooth control, key remapping and actuation adjustments are unavailable.
+        </p>
+        <p>
+          Frame logging only captures this app’s exchanges with the keyboard. It never captures typed
+          characters.
+        </p>
+      </form>
+    </dialog>
+    <dialog id="nameDialog">
+      <form method="dialog">
+        <h2>Keyboard name</h2>
+        <input type="text" id="newName" maxlength="40" placeholder="GMMK 3 PRO HE 75" />
+        <div class="line">
+          <button type="button" id="cancelName">Cancel</button><button value="save">Save name</button>
+        </div>
+      </form>
+    </dialog>
+    <dialog id="history">
+      <form method="dialog" class="line">
+        <h2>Battery history</h2>
+        <button>Close</button>
+      </form>
+      <p id="summary"></p>
+      <div class="plot" id="historyPlot"></div>
+      <small
+        >Dongle estimates are provisional. USB readings show raw bytes. History is local. Automatic
+        checks run every five minutes while the app is open.</small
+      >
+      <table>
+        <thead>
+          <tr>
+            <th>Local time</th>
+            <th>Link</th>
+            <th>Level</th>
+            <th>Reading</th>
+          </tr>
+        </thead>
+        <tbody></tbody>
+      </table>
+      <button id="older" hidden>Load earlier readings</button>
+    </dialog>
+  </body>
+</html>

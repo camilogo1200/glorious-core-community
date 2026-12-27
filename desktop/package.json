@@ -1,0 +1,19 @@
+{
+  "private": true,
+  "scripts": {
+    "check": "tsc --noEmit",
+    "prebuild": "npm run check",
+    "build": "esbuild frontend/main.ts --format=esm --bundle --minify --loader:.svg=dataurl --outfile=assets/bundle.js --external:/wails/runtime.js --legal-comments=inline",
+    "test": "node test.mjs"
+  },
+  "dependencies": {
+    "esbuild": "0.28.2",
+    "playwright-core": "1.57.0",
+    "three": "0.188.0"
+  },
+  "devDependencies": {
+    "@types/three": "0.183.1",
+    "prettier": "3.7.4",
+    "typescript": "5.9.3"
+  }
+}

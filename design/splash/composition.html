@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="en">
+  <meta charset="utf-8">
+  <title>Glorious Core Community · Splash artwork</title>
+  <style>
+    /* The artwork is composed in a 16:10 viewport. All type scales with the artboard. */
+    body {
+      margin: 0;
+      height: 100vh;
+      background: #0b0b0d center / cover no-repeat;
+      font-family: "Segoe UI", sans-serif;
+      color: #fff;
+      user-select: none;
+    }
+    main {
+      position: absolute;
+      width: max-content;
+      text-align: center;
+      left: 50%;
+      transform: translateX(-50%);
+    }
+    h1, p { margin: 0; font-weight: 400; line-height: 1; }
+    h1 { white-space: nowrap; }
+    p {
+      margin-top: 1.65vw;
+      text-transform: uppercase;
+      font-size: 1.33vw;
+      font-weight: 600;
+      letter-spacing: .23em;
+      text-indent: .23em;
+    }
+    .emblem {
+      display: none;
+      aspect-ratio: 40/26.659;
+      mask: url(mark.svg) center / contain no-repeat;
+      margin: 0 auto 2.1vw;
+      background: currentColor;
+    }
+
+    .foundry main { top: 66%; }
+    .foundry h1 {
+      font-size: 3.55vw;
+      letter-spacing: .17em;
+      text-indent: .17em;
+      text-transform: uppercase;
+      font-weight: 350;
+      color: #fff3db;
+    }
+    .foundry b { font-weight: 600; }
+    .foundry p { color: #e2b878; }
+
+    .nocturne main, .crystal main { text-align: left; transform: none; }
+    .nocturne main { top: 17%; left: 10%; }
+    .nocturne h1 {
+      font: 350 5.35vw/1.02 "Segoe UI", sans-serif;
+      letter-spacing: -.045em;
+      color: #fff6ef;
+    }
+    .nocturne b { display: block; font-weight: 700; }
+    .nocturne p {
+      color: #ff995d;
+      margin: 2.4vw 0 0 .32vw;
+      letter-spacing: .185em;
+      text-indent: 0;
+    }
+
+    .porcelain main { top: 70%; color: #392416; }
+    .porcelain h1 { font-size: 4.4vw; letter-spacing: -.04em; font-weight: 350; }
+    .porcelain b { font-weight: 650; }
+    .porcelain p { color: #81401d; }
+
+    .spectrum main { top: 50%; transform: translate(-50%,-50%); }
+    .spectrum .emblem {
+      display: block;
+      width: 14.5vw;
+      background: linear-gradient(60deg, #8addff, #fff 46%, #f7ecff 70%, #ffb8ac);
+    }
+    .spectrum h1 { font-size: 4.3vw; letter-spacing: -.04em; font-weight: 350; }
+    .spectrum b { font-weight: 700; }
+    .spectrum p { color: #d2c7ff; }
+
+    .crystal main { top: 50%; left: 12.5%; transform: translateY(-50%); }
+    .crystal .emblem {
+      display: block;
+      width: 7.4vw;
+      margin-left: .2vw;
+      background: linear-gradient(58deg, #d39c50, #fff4cc 50%, #ebbf70);
+    }
+    .crystal h1 {
+      font: 4.6vw/1.05 Georgia, serif;
+      color: #fff7de;
+      letter-spacing: -.045em;
+    }
+    .crystal b { display: block; font-weight: 400; }
+    .crystal p { color: #ebcd90; margin-top: 2.5vw; text-indent: .28em; }
+
+    .assembly main { top: 14%; color: #132340; }
+    .assembly .emblem { display: block; width: 7.6vw; margin-bottom: 1.08vw; }
+    .assembly h1 {
+      font: bold 5.2vw/1.04 Bahnschrift, sans-serif;
+      text-transform: uppercase;
+      font-variation-settings: 'wght' 720, 'wdth' 86;
+      letter-spacing: -.025em;
+    }
+    .assembly b { font-weight: inherit; }
+    .assembly p {
+      margin-top: .75vw;
+      color: #993717;
+      font-weight: 700;
+    }
+  </style>
+  <main>
+    <div class="emblem"></div>
+    <h1><b>Glorious Core</b> Community</h1>
+    <p>Built by the community</p>
+  </main>
+  <script>
+    const design = location.hash.slice(1) || 'foundry';
+    document.body.className = design;
+    document.body.style.backgroundImage = 'url(art/' + design + '.png)';
+  </script>
+</html>

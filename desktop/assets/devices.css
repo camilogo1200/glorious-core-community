@@ -1,0 +1,600 @@
+/* Devices / Startup and selection · 1440 × 900 reference */
+.choosing > header,
+.choosing > main {
+  display: none;
+}
+#devices {
+  --secondary: #b2b2ba;
+  --connected: #30d158;
+  --focus: #66b8ff;
+  --stage-bg: radial-gradient(ellipse 50% 50%, #26272e, #141418, #0b0b0d);
+  --surface: #1c1c1f;
+  --edge: #ffffff24;
+  --controls: #ffffff0f;
+  --floating: #1f1f23;
+  --art: radial-gradient(ellipse 50% 50%, #2b2c32, #202125, #1c1c1f);
+  --plug: url('devices/cable-dark.png');
+  --scan: url('devices/cable-dark-scan.png');
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  font-optical-sizing: none;
+  font:
+    400 1rem/1.385 Inter,
+    'Segoe UI',
+    sans-serif;
+  font-variant-numeric: normal;
+}
+.light #devices {
+  --toolbar: #fbfbfd;
+  --secondary: #585860;
+  --connected: #12813c;
+  --focus: #005abb;
+  --stage-bg: radial-gradient(ellipse 50% 50%, #fff, #f2f2f5, #e3e3e9);
+  --surface: white;
+  --edge: #00000016;
+  --controls: #0000000a;
+  --floating: white;
+  --art: radial-gradient(ellipse 50% 50%, #f4f4f8, #fcfcfd, #fff);
+  --plug: url('devices/cable-light.png');
+  --scan: url('devices/cable-light-scan.png');
+}
+#devices h1,
+#devices h2,
+#devices p {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+#devices h1 {
+  font-size: 2.154rem;
+  line-height: 1.214;
+  font-weight: 600;
+  letter-spacing: -0.4px;
+}
+#devices p {
+  color: var(--secondary);
+  font-size: 1rem;
+  line-height: 1.54;
+}
+#devices button {
+  font:
+    500 1rem/1.385 Inter,
+    'Segoe UI',
+    sans-serif;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 40px;
+  padding: 8px 14px;
+  background: var(--controls);
+  border-radius: 10px;
+}
+#devices button:hover {
+  background-color: var(--rail);
+}
+#devices button:active {
+  opacity: 0.8;
+}
+#devices button:focus-visible {
+  outline: 2.5px solid var(--focus);
+  outline-offset: 3px;
+}
+#devices .device-primary {
+  background: var(--mark);
+  color: #1d1d1f;
+  padding-inline: 22px;
+  font-weight: 600;
+}
+.light #devices .device-primary {
+  color: white;
+}
+#devices .device-primary:hover {
+  opacity: 0.87;
+}
+.device-bar,
+.device-line,
+.device-heading,
+.choice-top,
+.choice-info,
+.choice-description,
+#deviceCount {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.device-bar {
+  flex: none;
+  padding: 10px 20px;
+  min-height: 57px;
+  justify-content: space-between;
+  background: var(--toolbar);
+  border-bottom: 1px solid var(--line);
+  background-clip: padding-box;
+}
+#devices [data-splash-picker] {
+  min-height: 34px;
+  padding: 0;
+  gap: 10px;
+  background: none;
+}
+#devices [data-splash-picker]:hover .device-mark {
+  background: var(--rail);
+}
+#devices strong {
+  font-weight: 600;
+}
+.device-bar > div:last-child {
+  flex: none;
+}
+#devices [data-symbol],
+.choice-kind,
+.choice-open {
+  display: inline-grid;
+  place-items: center;
+  flex-shrink: 0;
+}
+#devices svg {
+  width: 18px;
+  height: 18px;
+  stroke-width: 1.85;
+}
+#devices .choice-kind svg {
+  stroke-width: 2.1;
+}
+#devices #findKeyboard svg {
+  width: 16px;
+  height: 16px;
+}
+#devices .device-mark {
+  flex: none;
+  border-radius: 8px;
+}
+#devices #connectionHelp,
+#devices #deviceTheme {
+  min-height: 34px;
+  padding: 6px 11px;
+  border-radius: 9px;
+}
+#devices #connectionHelp svg {
+  width: 16px;
+  height: 16px;
+}
+#devices #deviceTheme {
+  width: 34px;
+  padding: 0;
+}
+#devices #deviceTheme svg,
+#devices #rescan svg,
+#devices .choice-open svg {
+  width: 17px;
+  height: 17px;
+}
+body:not(.light) #deviceTheme [data-symbol='moon'],
+.light #deviceTheme [data-symbol='sun'] {
+  display: none !important;
+}
+.device-stage {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  position: relative;
+  background: var(--stage-bg);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+#disconnected {
+  width: 100%;
+  text-align: center;
+  padding: 0 20px 34px;
+}
+#disconnected:not(.paused) .pause-icon,
+#disconnected.paused .plug-art {
+  display: none;
+}
+#disconnected.paused {
+  margin-block: auto;
+  padding-block: 32px;
+}
+#disconnected.paused p {
+  max-width: 33em;
+  text-wrap: balance;
+}
+.pause-icon {
+  margin-bottom: 20px;
+}
+#accessPause {
+  width: min(430px, 90vw);
+  line-height: 1.5;
+}
+#accessPause h2 {
+  margin: 0;
+  font-size: 1.4rem;
+}
+#accessPause p {
+  font-size: 1rem;
+  margin: 12px 0;
+}
+#accessPause button {
+  float: right;
+  margin-top: 8px;
+}
+.plug-art {
+  width: min(700px, calc(83vh - 47px), 100%);
+  aspect-ratio: 700/498;
+  position: relative;
+  margin: auto;
+}
+.plug-art img {
+  width: 100%;
+  position: absolute;
+  top: 24.9%;
+  left: 0;
+  filter: drop-shadow(0 15px 12px #0000007a) drop-shadow(0 3px 3px #0000005c);
+}
+.light .plug-art img {
+  filter: drop-shadow(0 15px 12px #0000002b) drop-shadow(0 3px 3px #00000017);
+}
+.connector {
+  position: absolute;
+  left: 36.7143%;
+  top: -0.6024%;
+  width: 16.5714%;
+  height: 37.55%;
+  background: var(--plug) center/contain no-repeat;
+}
+.scanning .connector {
+  background-image: var(--scan);
+}
+#disconnected p {
+  font-size: 1.077rem;
+  line-height: 1.5;
+  margin: 10px auto 24px;
+  max-width: 39em;
+}
+#devices #cancelScan {
+  padding-inline: 26px;
+}
+#deviceList {
+  flex: none;
+  max-width: calc(100% - 64px);
+  width: var(--list-width);
+  margin: auto 0;
+  padding: 34px 0 clamp(34px, 10.6vh, 96px);
+}
+.device-heading {
+  flex-wrap: wrap;
+  gap: 14px;
+  margin-bottom: 24px;
+}
+#deviceCount {
+  border: 1px solid var(--line);
+  background: #303036;
+  padding: 4px 11px;
+  min-height: 28px;
+  border-radius: 99px;
+  color: var(--secondary);
+  font-size: 0.923rem;
+  font-weight: 500;
+  gap: 7px;
+}
+.light #deviceCount {
+  background: white;
+}
+#deviceCount::before,
+.choice-description::before {
+  content: '';
+  background: var(--connected);
+  height: 7px;
+  width: 7px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+#deviceCards {
+  display: grid;
+  grid-template-columns: repeat(var(--columns), minmax(0, 1fr));
+  gap: 20px;
+  justify-content: center;
+}
+#devices .device-choice {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  align-items: stretch;
+  gap: 0;
+  text-align: left;
+  min-width: 0;
+  background: var(--surface);
+  padding: 1px;
+  box-shadow: 0 6px 18px #00000038;
+  border-radius: 16px;
+  color: var(--secondary);
+}
+.light #devices .device-choice {
+  box-shadow: 0 6px 18px #0000000b;
+}
+#devices .device-choice::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  border: 1px solid var(--edge);
+  pointer-events: none;
+}
+#devices .device-choice:hover::after {
+  border-color: var(--secondary);
+}
+.choice-top,
+.choice-info {
+  justify-content: space-between;
+  padding: 20px 22px 0;
+}
+.choice-top .device-line,
+.choice-description {
+  gap: 7px;
+}
+.choice-description {
+  white-space: pre-wrap;
+}
+.charge-meter {
+  position: relative;
+  display: inline-block;
+  width: 20px;
+  height: 12px;
+  border: 1.2px solid currentColor;
+  border-radius: 3.5px;
+  padding: 1.5px;
+  margin-right: 2px;
+}
+.charge-meter::after {
+  content: '';
+  position: absolute;
+  right: -3.5px;
+  top: 3px;
+  height: 4px;
+  width: 1.5px;
+  background: currentColor;
+  border-radius: 1px;
+}
+.charge-meter i {
+  display: block;
+  background: currentColor;
+  border-radius: 1px;
+  height: 100%;
+}
+.choice-art {
+  display: grid;
+  place-items: center;
+  position: relative;
+  aspect-ratio: 396/218;
+  background: var(--art);
+  height: auto;
+  max-height: 218px;
+}
+.choice-art::before {
+  content: '';
+  position: absolute;
+  width: 63%;
+  height: 21%;
+  top: 50%;
+  background: #437fff;
+  opacity: 0.18;
+  filter: blur(17px);
+  border-radius: 50%;
+}
+.light .choice-art::before {
+  opacity: 0.09;
+}
+[data-art='mouse'] .choice-art::before {
+  width: 33%;
+}
+[data-art='card_full'] .choice-art::before {
+  background: #8d79ff;
+}
+.choice-art img {
+  position: absolute;
+  top: 0;
+  width: 90.91%;
+  filter: drop-shadow(0 12px 6.5px #0009) drop-shadow(0 3px 2px #0004);
+}
+.light .choice-art img {
+  filter: drop-shadow(0 12px 6.5px #0000002e) drop-shadow(0 3px 2px #0000001a);
+}
+.choice-info {
+  padding: 6px 22px 22px;
+  gap: 8px;
+  overflow-wrap: anywhere;
+}
+.choice-info strong {
+  display: block;
+  font-size: 1.385rem;
+  letter-spacing: -0.2px;
+  line-height: 1.333;
+  color: var(--text);
+  margin-bottom: 5px;
+}
+.choice-open {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  color: var(--text);
+  background: var(--chip);
+}
+#missingKeyboard {
+  text-align: center;
+  margin-top: 34px;
+}
+#missingKeyboard h2 {
+  font-size: 1.154rem;
+  line-height: 1.333;
+}
+#missingKeyboard p {
+  margin: 10px 0;
+  line-height: 1.385;
+}
+#discoveryError,
+#openingDevice {
+  position: sticky;
+  bottom: 14px;
+  max-width: 90%;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 0 auto 14px;
+  padding: 10px 14px;
+  border: 1px solid var(--edge);
+  border-radius: 12px;
+  background: var(--floating);
+  box-shadow: 0 6px 16px #0002;
+}
+#discoveryError button {
+  flex: none;
+}
+#openingDevice {
+  position: absolute;
+  bottom: 12px;
+}
+#devices[inert] {
+  cursor: progress;
+}
+#devices[inert] #cancelScan {
+  visibility: hidden;
+}
+#devices #separateOption {
+  justify-content: flex-start;
+  gap: 10px;
+}
+#devices dialog {
+  width: min(416px, 90vw);
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  padding: 24px;
+  background: var(--floating);
+  box-shadow: 0 12px 44px #0006;
+}
+#devices dialog form {
+  display: grid;
+  gap: 20px;
+}
+#devices dialog h2 {
+  font-size: 1.538rem;
+  line-height: 1.3;
+  letter-spacing: -0.2px;
+}
+.method {
+  display: flex;
+  gap: 12px;
+}
+.method [data-symbol] {
+  width: 34px;
+  height: 34px;
+  border-radius: 9px;
+  background: var(--controls);
+}
+#devices .method p {
+  margin: 4px 0 0;
+}
+#mouseDialog img {
+  width: min(256px, 100%);
+  height: 157px;
+  object-fit: contain;
+  justify-self: center;
+  filter: drop-shadow(0 10px 7px #0004);
+}
+#devices #mouseDetails {
+  margin: 0;
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 12px;
+  background: var(--controls);
+  border-radius: 12px;
+  padding: 16px;
+  font-size: 1rem;
+  line-height: 1.385;
+}
+#mouseDetails dt {
+  color: var(--secondary);
+}
+#mouseDetails dd {
+  margin: 0;
+  text-align: right;
+  font-weight: 500;
+  color: var(--text);
+}
+@media (min-height: 761px) {
+  #deviceList:has(#missingKeyboard:not([hidden])) {
+    padding-bottom: clamp(50px, calc(10.6vh + 16px), 112px);
+  }
+}
+@media (max-height: 760px) {
+  .plug-art {
+    width: min(100%, calc(115vh - 304px));
+  }
+  #deviceList {
+    padding: 20px 0;
+  }
+}
+@media (max-width: 1100px) {
+  #deviceList {
+    max-width: calc(100% - 48px);
+  }
+  #deviceCards {
+    gap: 16px;
+  }
+  #deviceCards:has(:nth-child(3)) :is(.choice-top, .choice-info) {
+    padding-inline: 16px;
+  }
+  #deviceCards:has(:nth-child(3)) strong {
+    font-size: 1.23rem;
+  }
+}
+@media (max-width: 870px) {
+  #deviceList {
+    max-width: min(816px, 100% - 48px);
+  }
+  #deviceCards {
+    grid-template-columns: repeat(min(2, var(--columns)), minmax(0, 1fr));
+  }
+}
+@media (max-width: 630px) {
+  #deviceList {
+    max-width: min(398px, 100% - 40px);
+  }
+  #deviceCards {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (max-height: 640px) {
+  #deviceList:has(#missingKeyboard:not([hidden])) {
+    padding: 14px 0;
+    width: min(330px, 100%);
+  }
+  #deviceList:has(#missingKeyboard:not([hidden])) .device-heading {
+    margin-bottom: 16px;
+  }
+  #missingKeyboard {
+    margin-top: 18px;
+  }
+}
+@media (max-width: 480px) {
+  .device-bar {
+    padding-inline: 12px;
+    flex-wrap: wrap;
+  }
+  .device-bar .device-mark {
+    display: none !important;
+  }
+  #devices #connectionHelp {
+    padding-inline: 8px;
+  }
+}
+@media (forced-colors: active) {
+  #devices button {
+    border: 1px solid ButtonText;
+  }
+  #devices button:focus-visible {
+    outline-color: Highlight;
+  }
+}

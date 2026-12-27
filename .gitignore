@@ -1,0 +1,54 @@
+# Local builds, toolchains, installers and vendor firmware archives
+/bin/
+*.exe
+*.dll
+*.msi
+*.pdb
+*.syso
+*.test
+*.zip
+*.bin
+/design/icon/GMMK-Lighting.ico
+
+# Working data, traces and coverage (retain the curated test fixtures)
+/logs/
+*.log
+*.sqlite*
+*.db
+*.csv
+state.json
+coverage.out
+coverage.html
+*.prof
+
+# Dependencies and local analysis environments
+node_modules/
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+
+# Design workbench, intermediate renders and high-resolution exports
+/design/3d/compare/
+/design/3d/out/
+/design/figma/
+/design/previews/
+/design/splash/exports/
+/design/splash/six-concepts.jpg
+*.blend[0-9]*
+
+# Machine-specific configuration, editor files and signing material
+.env
+.env.*
+!.env.example
+*.pem
+*.pfx
+*.p12
+*.key
+*.seed
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db
+Desktop.ini
+*~
