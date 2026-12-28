@@ -33,6 +33,7 @@ async function start() {
           await port.edit({ Action: 'brightness', Code: 'KeyA', Value: 37 });
           await port.edit({ Action: 'colour', Zone: 1, Code: 'Right10', Text: '#0088CC' });
           const saved = await port.startup();
+          if (typeof (await port.capsLock()) !== 'boolean') throw new Error('Caps Lock bridge failed');
           const page = await history.history(0);
           const settings = new WailsDevice();
           const opts = (await history.current()).Options;

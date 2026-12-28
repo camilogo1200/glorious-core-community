@@ -139,7 +139,20 @@ func (s State) needsOverlayRepair(prior State, codes []string) bool {
 	return false
 }
 
-type Changes struct{ Keys, Side, Overlay bool }
+type Changes struct {
+	Keys, Side, Overlay bool
+	// Set only on the outgoing transaction, never by an edit or a dry run.
+	CapsLock bool
+}
+
+// Indicator belongs to the USB receipt, separate from editable colours.
+// Active means an interrupted transfer may need restoring on next selection.
+type Indicator struct {
+	Enabled bool
+	Active  bool
+}
+
+func (s State) KeysDark() bool { return !s.Zones[0].On || s.Zones[0].Level == 0 }
 
 func Between(a, b State) Changes {
 	// Send even an empty table when releasing the last override, including

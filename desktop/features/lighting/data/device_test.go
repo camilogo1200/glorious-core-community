@@ -115,6 +115,7 @@ func TestDarkReleaseAndLastSideColour(t *testing.T) {
 
 type traceDevice struct {
 	trace    []byte
+	keys     protocol.Lighting
 	side     protocol.Lighting
 	overlay  protocol.Overlay
 	failSide bool
@@ -122,6 +123,9 @@ type traceDevice struct {
 
 func (d *traceDevice) SetLight(zone protocol.Zone, l protocol.Lighting) error {
 	d.trace = append(d.trace, protocol.LightFrame(zone, l)[1])
+	if zone == protocol.ZoneKeys {
+		d.keys = l
+	}
 	if zone == protocol.ZoneSide {
 		d.side = l
 		if d.failSide {
@@ -129,6 +133,57 @@ func (d *traceDevice) SetLight(zone protocol.Zone, l protocol.Lighting) error {
 		}
 	}
 	return nil
+}
+
+func TestCapsLockFrames(t *testing.T) {
+	for _, mode := range []string{"off", "zero", "on"} {
+		base := domain.Default()
+		base.Zones[0].On = mode != "off"
+		if mode == "zero" {
+			base.Zones[0].Level = 0
+		}
+		base.Zones[1].On = mode == "on"
+		base.Zones[2].On = mode == "on"
+		custom := domain.Light{On: true, FX: "Breathing", Colour: "#0011FF", Level: 80}
+		base.Keys["CapsLock"], base.Keys["KeyA"], base.Sides["Right5"] = custom, custom, custom
+		normal := Overlay(base)
+		var dev traceDevice
+		change := domain.Changes{Keys: base.KeysDark(), Overlay: true, CapsLock: true}
+		if err := sendLighting(&dev, base, change); err != nil {
+			t.Fatal(err)
+		}
+		if base.KeysDark() {
+			if len(dev.trace) != 13 || dev.keys != (protocol.Lighting{Effect: 7, Speed: 50, Brightness: 100}) {
+				t.Fatal("expected black Static followed by the table", dev.trace, dev.keys)
+			}
+		} else if len(dev.trace) != 12 {
+			t.Fatal("changed an active preset")
+		}
+		for i, key := range protocol.ANSI75() {
+			want := normal.Keys[i]
+			if base.KeysDark() {
+				want = protocol.Pixel{}
+			}
+			if key.Code == "CapsLock" {
+				want = protocol.Pixel{Enabled: true, RGB: [3]byte{255, 0, 0}}
+			}
+			if got := dev.overlay.Keys[i]; got != want {
+				t.Fatal(mode, key.Code, got)
+			}
+		}
+		pages := protocol.PerKeyFrames(dev.overlay)
+		if !slices.Equal(pages[0][18:21], []byte{255, 0, 0}) || pages[9][12] != 1 {
+			t.Fatal("Caps Lock is not steady red at slot 3")
+		}
+		if dev.overlay.Side != (protocol.Pixel{Enabled: true, RGB: [3]byte{128, 0, 0}}) ||
+			dev.overlay.SideSlots != [protocol.SideSlotCount]protocol.Pixel{} || dev.overlay.Badge != normal.Badge {
+			t.Fatal("incorrect bar colour or changed badge")
+		}
+		change.CapsLock = false
+		if err := sendLighting(&dev, base, change); err != nil || dev.overlay != normal || (base.KeysDark() && dev.keys != Zone(base.Zones[0])) {
+			t.Fatal("original lighting was not restored", mode, err)
+		}
+	}
 }
 func (d *traceDevice) SetOverlay(o protocol.Overlay) error {
 	d.overlay = o

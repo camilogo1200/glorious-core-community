@@ -94,7 +94,7 @@ func run() error {
 		return err
 	}
 	defer discovery.close()
-	lights := lightingui.NewBound(func() domain.Editor { return discovery.active.Load().engine }, data.Codes(), offline)
+	lights := lightingui.NewBound(func() domain.Editor { return discovery.active.Load().engine }, data.Codes(), offline, capsLockOn)
 	readings := batteryui.NewBound(func() battery.Monitoring { return discovery.active.Load().telemetry })
 	settings := deviceui.NewBound(func() device.Manager { return discovery.active.Load().manager })
 	ctx, cancel := context.WithCancel(context.Background())
@@ -194,6 +194,7 @@ func run() error {
 	} else {
 		shell.trialActive = func() bool { return discovery.active.Load().engine.TrialActive() }
 		icon := shell.attach(app, window, tray, strings.TrimSpace(buildVersion))
+		shell.watchCapsLock(ctx, discovery)
 		done := make(chan struct{})
 		go func() {
 			defer close(done)

@@ -138,13 +138,15 @@ export function bindLighting(vm: LightingViewModel) {
     $('sidePicker').hidden = vm.zone !== 1;
     $('sidePicker').inert = vm.testing;
     $('hint').textContent =
-      vm.zone === 1
-        ? barsOff
-          ? 'Turn on Side lights above 0% to see your colours.'
-          : !single && Object.keys(sides).length
-            ? 'Changing the side effect clears individual colours. You can undo this.'
-            : 'Dots show individual LED colours. The strips show how they blend.'
-        : 'Drag to orbit. Click a key or side light, or press a key to edit it.';
+      vm.capsLockSince !== undefined
+        ? 'Caps Lock is on. The preview shows a steady red key and blinking side bars.'
+        : vm.zone === 1
+          ? barsOff
+            ? 'Turn on Side lights above 0% to see your colours.'
+            : !single && Object.keys(sides).length
+              ? 'Changing the side effect clears individual colours. You can undo this.'
+              : 'Dots show individual LED colours. The strips show how they blend.'
+          : 'Drag to orbit. Click a key or side light, or press a key to edit it.';
     sideButtons.forEach((b, i) => {
       const code = SideCodes[i],
         led = sides[code];
@@ -205,6 +207,7 @@ export function bindLighting(vm: LightingViewModel) {
       else summary.textContent = desc + ' · ' + zone.level + '%';
     }
     $('zoneTitle').textContent = single ? keyName(vm.code) : labels[vm.zone];
+    const capsSelected = vm.code === 'CapsLock' && vm.capsLockSince !== undefined;
     const backlight = zones[0];
     const effect =
       !backlight.on || !backlight.level
@@ -221,6 +224,7 @@ export function bindLighting(vm: LightingViewModel) {
           : single
             ? 'Individual colour'
             : hints[vm.zone];
+    if (capsSelected) $('zoneHint').textContent = 'Caps Lock on · steady red';
     const toggle = input('enable');
     const label = single ? 'Individual colour for ' + keyName(vm.code) : 'Enable ' + labels[vm.zone];
     toggle.setAttribute('aria-label', label);

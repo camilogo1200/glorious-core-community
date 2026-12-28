@@ -89,7 +89,13 @@ type lightingDevice interface {
 
 func sendLighting(kb lightingDevice, s domain.State, d domain.Changes) error {
 	if d.Keys {
-		if err := kb.SetLight(protocol.ZoneKeys, Zone(s.Zones[0])); err != nil {
+		keys := Zone(s.Zones[0])
+		if d.CapsLock && s.KeysDark() {
+			// LEDv104 skips the key table when the base effect is Off.
+			// A black Static preset lets just the indicator shine through.
+			keys = protocol.Lighting{Effect: protocol.EffectStatic, Speed: 50, Brightness: 100}
+		}
+		if err := kb.SetLight(protocol.ZoneKeys, keys); err != nil {
 			return err
 		}
 	}
@@ -97,6 +103,23 @@ func sendLighting(kb lightingDevice, s domain.State, d domain.Changes) error {
 		if err := kb.SetLight(protocol.ZoneSide, SidePreset(s)); err != nil {
 			return err
 		}
+	}
+	if d.CapsLock {
+		o := Overlay(s)
+		if s.KeysDark() {
+			clear(o.Keys[:])
+		}
+		for i, key := range protocol.ANSI75() {
+			if key.Code == "CapsLock" {
+				o.Keys[i] = protocol.Pixel{Enabled: true, RGB: [3]byte{255, 0, 0}}
+				break
+			}
+		}
+		// With Static, the firmware blanks the bars on the dark half
+		// of each blink and uses the table for the lit half.
+		clear(o.SideSlots[:])
+		o.Side = protocol.Pixel{Enabled: true, RGB: [3]byte{128, 0, 0}}
+		return kb.SetOverlay(o)
 	}
 	if d.Overlay || (d.Keys || d.Side) && (len(s.Keys) > 0 || len(s.Sides) > 0 || s.SideMasked() || s.Zones[2].On) {
 		return kb.SetOverlay(Overlay(s))

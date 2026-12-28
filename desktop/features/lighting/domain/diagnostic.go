@@ -54,6 +54,9 @@ func (s *Service) Trial(t Trial) error {
 	if s.status.Phase != "loaded" && s.status.Phase != "sent" {
 		return fmt.Errorf("wait for USB connection and pending changes")
 	}
+	if s.capsApplied {
+		return fmt.Errorf("turn off Caps Lock before testing LEDs")
+	}
 	if side && s.current.SideMasked() {
 		return fmt.Errorf("enable side lights above 0%% before testing")
 	}

@@ -8,16 +8,23 @@ import (
 )
 
 type Controller struct {
-	editor  func() domain.Editor
-	codes   []string
-	preview bool
+	editor   func() domain.Editor
+	codes    []string
+	preview  bool
+	capsLock func() bool
 }
 
 func New(editor domain.Editor, codes []string, preview bool) *Controller {
-	return NewBound(func() domain.Editor { return editor }, codes, preview)
+	return NewBound(func() domain.Editor { return editor }, codes, preview, func() bool { return false })
 }
-func NewBound(editor func() domain.Editor, codes []string, preview bool) *Controller {
-	return &Controller{editor: editor, codes: slices.Clone(codes), preview: preview}
+func NewBound(editor func() domain.Editor, codes []string, preview bool, capsLock func() bool) *Controller {
+	return &Controller{editor: editor, codes: slices.Clone(codes), preview: preview, capsLock: capsLock}
+}
+
+func (c *Controller) CapsLock() bool { return c.capsLock() }
+func (c *Controller) EnableCapsKey(enabled bool) (Status, error) {
+	st, err := c.editor().EnableCapsKey(enabled)
+	return Status(st), err
 }
 
 type Startup struct {

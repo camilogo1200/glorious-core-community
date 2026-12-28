@@ -72,9 +72,25 @@ export function updateLights(
   t: number,
   wavePhase: number | undefined,
   sideCodes: string[],
+  capsLock?: { red: boolean },
 ) {
   const linkedBars = barsFollowKeys(zones);
   for (let i = 0; i < lampCount; i++) {
+    if (capsLock && codes[i] === 'CapsLock') {
+      // Only the bars blink. Keep the key lit throughout the dark interval.
+      rgb.setRGB(1, 0, 0).toArray(values, i * 4);
+      values[i * 4 + 3] = 1;
+      continue;
+    }
+    // The lock indicator owns both phases, including the dark interval.
+    // Override the samples before diffusion so reflections and strips agree.
+    if (capsLock && i >= 80 && i < 100) {
+      // LEDv104 drives red at 128/255 intensity. The texture stores linear light.
+      const level = capsLock.red ? 128 / 255 : 0;
+      rgb.setRGB(level, 0, 0).toArray(values, i * 4);
+      values[i * 4 + 3] = level;
+      continue;
+    }
     const custom = i < 80 ? keys[codes[i]] : i < 100 ? sides[sideCodes[i - 80]] : undefined;
     const z = custom ?? zones[i < 80 ? 0 : i < 100 ? 1 : 2];
     const [x, y] = centres[i];

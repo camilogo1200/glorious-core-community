@@ -84,6 +84,7 @@ export const Call={async ByName(method,...args) {
     }
   }
   const name=method.split('.').at(-1);
+  if (name==='CapsLock') return sessionStorage.capsLock==='on';
   if (name==='Startup') args=[JSON.parse(localStorage.snapshot||'null')||initial, Boolean(localStorage.repair)];
   if(name==='Edit') window.editPending=true;
   try {
@@ -318,7 +319,8 @@ await build({
   platform: 'node',
   format: 'esm',
 });
-const { previewMoves, keyColumns, sideIndex, sideZ } = await import('./test-output/preview.mjs');
+const { capsLockBlink, previewMoves, keyColumns, sideIndex, sideZ } =
+  await import('./test-output/preview.mjs');
 assert.equal(keyColumns.length, codes.length);
 const still = structuredClone(fixed);
 still.zones[2].on = false;
@@ -357,6 +359,36 @@ for (const i of sideCodes.keys()) {
 }
 const black = alternatingBars('#000000', '#000000');
 assert.ok(blend(black).every((v) => v === 0));
+// LEDv104 overrides all 20 side samples, even with all zone switches off.
+const unlit = structuredClone(still);
+for (const zone of unlit.zones) zone.on = false;
+assert.equal(previewMoves(unlit), false);
+assert.equal(capsLockBlink(undefined, 500), undefined);
+assert.deepEqual(capsLockBlink(500, 1499), { red: true, delay: 1 });
+assert.deepEqual(capsLockBlink(500, 1500), { red: false, delay: 500 });
+assert.deepEqual(capsLockBlink(500, 2000), { red: true, delay: 1000 });
+const customCaps = { ...fixed, keys: { CapsLock: { ...savedV, on: true } } };
+for (const state of [unlit, purple, wave, fixed, customCaps]) {
+  const original = structuredClone(state);
+  const normal = lamps(state, 1);
+  for (const elapsed of [0, 1000, 1500]) {
+    updateLights(state, codes, 1, undefined, sideCodes, capsLockBlink(0, elapsed));
+    const pixels = [...paint.lamps.value.image.data];
+    const expectedKeys = normal.slice(0, 320);
+    expectedKeys.splice(codes.indexOf('CapsLock') * 4, 4, 1, 0, 0, 1);
+    assert.deepEqual(pixels.slice(0, 320), expectedKeys);
+    assert.deepEqual(pixels.slice(400), normal.slice(400));
+    for (const i of sideCodes.keys()) {
+      assert.equal(sideColour(i), elapsed === 1000 ? '#000000' : '#bc0000');
+      const bar = sample(paint.diffusers.value.image.data, i);
+      assert.deepEqual([...bar.slice(0, 3)].map((v) => Math.round(v * 255)), [
+        elapsed === 1000 ? 0 : 128, 0, 0,
+      ]);
+    }
+  }
+  assert.deepEqual(lamps(state, 1), normal);
+  assert.deepEqual(state, original);
+}
 const one = structuredClone(black);
 one.sides.Left10.colour = '#FF0000';
 const spot = blend(one);
@@ -831,6 +863,7 @@ try {
   assert.ok(await page.isDisabled('#deepTimer'));
   await nav('device').click();
   await ready('rename');
+  assert.ok(await page.isDisabled('#capsKey'));
   await click('openReset');
   assert.ok(await page.isDisabled('#sendReset'));
   assert.ok(await page.isHidden('#acceptReset'));
@@ -856,6 +889,7 @@ try {
   await ready('dryRun');
   await click('dryRun');
   await page.locator('body.dry').waitFor();
+  assert.ok(await page.isDisabled('#capsKey'));
   await nav('lighting').click();
   await zone(0).click();
   await effect('Static').click();
@@ -1150,6 +1184,53 @@ try {
       await shot('blend-orbit');
     }
   }
+  // Start with Caps Lock already on. The still scene must blink without
+  // any mouse, keyboard or editor events, then notice an external toggle.
+  await page.evaluate((state) => {
+    localStorage.snapshot = JSON.stringify(state);
+    sessionStorage.capsLock = 'on';
+  }, unlit);
+  await page.reload();
+  await page.locator('#message').waitFor({ state: 'hidden' });
+  await zone(1).click();
+  await click('top');
+  const waitForBars = (red) =>
+    page.waitForFunction((r) => {
+      const dots = document.querySelectorAll('#sidePicker i');
+      return (
+        dots.length === 20 &&
+        [...dots].every((dot) => dot.style.backgroundColor === 'rgb(' + r + ', 0, 0)')
+      );
+    }, red);
+  await waitForBars(188);
+  await waitForBars(0);
+  await shot('caps-lock-key');
+  await waitForBars(188);
+  await shot('caps-lock');
+  assert.match(await page.locator('#hint').innerText(), /Caps Lock is on/);
+  assert.equal(await sideSwitch.isChecked(), false);
+  assert.equal(await page.locator('#master').isChecked(), false);
+  await page.evaluate(() => sessionStorage.removeItem('capsLock'));
+  await page.locator('#hint').filter({ hasText: 'Turn on Side lights' }).waitFor();
+  await waitForBars(0);
+  await zone(0).click();
+  await click('orbit');
+  await page.evaluate(() => {
+    sessionStorage.capsLock = 'on';
+    window.dispatchEvent(new Event('focus'));
+  });
+  await page.locator('#hint').filter({ hasText: 'Caps Lock is on' }).waitFor();
+  await shot('caps-lock-3d');
+  await page.evaluate(() => {
+    document.dispatchEvent(new KeyboardEvent('keydown', { code: 'CapsLock' }));
+  });
+  assert.equal(await page.locator('#zoneHint').innerText(), 'Caps Lock on · steady red');
+  await shot('caps-lock-selected');
+  await page.evaluate(() => sessionStorage.removeItem('capsLock'));
+  await page.locator('#hint').filter({ hasText: 'Drag to orbit' }).waitFor();
+  assert.equal(await page.locator('#zoneHint').innerText(), 'Follows Keys · Off');
+  assert.deepEqual(await snapshot(), unlit);
+  assert.equal(await page.locator('#undo').isDisabled(), true);
   assert.deepEqual(errors, []);
   console.log(
     'Keyboard, brightness, independent keys, inheritance, shader, global effect reset, undo, reload, trial, restore, theme, battery estimates, history, sleep, device preferences, dry run, compact display, queued multi-key edits, Wave timing, edge colours and all 20 side LEDs passed.',

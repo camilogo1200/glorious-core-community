@@ -154,6 +154,7 @@ export async function testDevices(page) {
   await el('#dryRun:enabled').waitFor();
   await click('#dryRun');
   await el('body.dry').waitFor();
+  assert.ok(await el('#capsKey').isDisabled());
   await click('#openReset');
   assert.match(await el('#resetStatus').innerText(), /dry run/);
   assert.ok(await el('#sendReset').isDisabled());
@@ -163,6 +164,12 @@ export async function testDevices(page) {
   await el('body:not(.dry)').waitFor();
   await click('#reapplyLighting');
   await el('#recoveryHint').filter({ hasText: 'Lighting sent' }).waitFor();
+  await el('#capsKey:enabled').waitFor();
+  await click('#capsKey');
+  await el('#capsKey:checked:enabled').waitFor();
+  await shot('caps-key-enabled');
+  await click('#capsKey');
+  await el('#capsKey:not(:checked):enabled').waitFor();
   await click('#openReset');
   assert.equal(await el('#cancelReset:focus').count(), 1);
   assert.ok(await el('#sendReset').isDisabled());

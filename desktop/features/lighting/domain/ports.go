@@ -5,7 +5,9 @@ type Repository interface {
 	Load(profile int) (State, error)
 	LegacyOverlay(profile int) (State, bool, error)
 	Save(profile int, state State) error
-	MarkSent(profile int, state State) error
+	Indicator(profile int) (Indicator, error)
+	SetIndicator(profile int, indicator Indicator) error
+	RecordSent(profile int, state State, indicator Indicator) error
 	WavePeriods(profile int) (map[int]int, error)
 	SetWavePeriod(profile, step, ms int) error
 }
@@ -28,6 +30,7 @@ type Editor interface {
 	Edit(Command) (Snapshot, error)
 	DryRun(bool) (Snapshot, error)
 	Status() Status
+	EnableCapsKey(bool) (Status, error)
 	Reconnect() (Status, error)
 	Reapply() (Status, error)
 	Trial(Trial) error

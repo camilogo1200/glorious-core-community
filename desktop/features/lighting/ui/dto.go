@@ -18,6 +18,7 @@ type Trial struct {
 type Status struct {
 	Profile, Revision int
 	Phase, Error      string
+	CapsKey           bool
 }
 type Light struct {
 	On     bool   `json:"on"`
