@@ -106,10 +106,13 @@ func (s *session) call(r request) (any, error) {
 			return nil, err
 		}
 		return nil, s.battery.Preferences(p)
-	case lights + "DryRun":
+	case lights + "DryRun", lights + "EnableCapsKey":
 		var enabled bool
 		if err := json.Unmarshal(r.Args[0], &enabled); err != nil {
 			return nil, err
+		}
+		if r.Method == lights+"EnableCapsKey" {
+			return s.lights.EnableCapsKey(enabled)
 		}
 		return s.lights.DryRun(enabled)
 	case lights + "Startup":

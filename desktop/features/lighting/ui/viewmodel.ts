@@ -37,6 +37,8 @@ export class LightingViewModel {
   private queue: Request[] = [];
   private observers = new Set<() => void>();
   private timer = 0;
+  private checkingCapsLock = false;
+  capsLockSince?: number;
   saving = false;
   error = '';
   testing = false;
@@ -78,6 +80,44 @@ export class LightingViewModel {
   }
   private notify() {
     for (const fn of this.observers) fn();
+  }
+  async enableCapsKey(enabled: boolean) {
+    if (this.busy || this.testing || this.dry) throw new Error('Finish the current edit first.');
+    this.saving = true;
+    try {
+      this.status = await this.gateway.enableCapsKey(enabled);
+    } finally {
+      this.saving = false;
+      this.notify();
+      this.poll();
+      if (this.queue.length) void this.persist();
+    }
+  }
+  // Windows drives the preview and the independent native USB worker.
+  async refreshCapsLock() {
+    if (this.checkingCapsLock) return;
+    this.checkingCapsLock = true;
+    try {
+      const on = await this.gateway.capsLock();
+      if (on !== (this.capsLockSince !== undefined)) {
+        this.capsLockSince = on ? performance.now() : undefined;
+        this.notify();
+      }
+      // Notice background transfers even if the toggle happened in the tray.
+      if (this.status.CapsKey && !this.busy && !this.dry) {
+        const status = await this.gateway.status();
+        if (!this.busy && status.Revision >= this.status.Revision && status.Phase !== this.status.Phase) {
+          this.status = status;
+          this.notify();
+          this.poll();
+        }
+      }
+    } catch {
+      // Keep the last reading until the next check.
+      return;
+    } finally {
+      this.checkingCapsLock = false;
+    }
   }
   get code() {
     return (this.zone === 1 ? this.config.SideCodes : this.config.Codes)[this.slot];

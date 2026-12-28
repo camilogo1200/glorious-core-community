@@ -6,9 +6,11 @@ import (
 	"os"
 	"path/filepath"
 	"sync"
+	"time"
 
 	"github.com/wailsapp/wails/v3/pkg/application"
 	"github.com/wailsapp/wails/v3/pkg/events"
+	"github.com/wailsapp/wails/v3/pkg/w32"
 	"golang.org/x/sys/windows"
 
 	"gmmkctl/desktop/internal/update"
@@ -19,6 +21,39 @@ const instanceName = "GloriousCoreCommunity.Desktop"
 
 // Set together by the release build. A local build never contacts a server.
 var updateFeed, updatePublicKey string
+
+// Read the toggle bit on the thread that processes Windows input messages.
+// This needs neither a keyboard hook nor access to the USB command channel.
+func readCapsLock() bool { return w32.GetKeyState(w32.VK_CAPITAL)&1 != 0 }
+func capsLockOn() bool   { return application.InvokeSyncWithResult(readCapsLock) }
+
+// The WebView can be suspended when hidden. Keep following Windows for the
+// selected USB profile until Quit, independently of preview animation.
+func (s *desktopShell) watchCapsLock(ctx context.Context, d *Discovery) {
+	s.workers.Go(func() {
+		ticker := time.NewTicker(250 * time.Millisecond)
+		defer ticker.Stop()
+		sample := make(chan bool, 1)
+		for {
+			select {
+			case <-ctx.Done():
+				return
+			case <-ticker.C:
+			}
+			engine := d.active.Load().engine
+			if !engine.Status().CapsKey {
+				continue
+			}
+			application.InvokeAsync(func() { sample <- readCapsLock() })
+			select {
+			case <-ctx.Done():
+				return
+			case on := <-sample:
+				engine.CapsLockChanged(on)
+			}
+		}
+	})
+}
 
 type desktopShell struct {
 	lock, open  windows.Handle

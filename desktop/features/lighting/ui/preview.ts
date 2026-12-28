@@ -1,5 +1,15 @@
 import type { Light, State } from './port';
 
+// LEDv104 holds both bars red for 1,000 ticks, then dark for 500.
+// Approximate a tick as 1 ms, starting with red when Windows reports Caps Lock.
+export function capsLockBlink(since: number | undefined, now: number) {
+  if (since === undefined) return;
+  const phase = Math.max(0, now - since) % 1500;
+  return phase < 1000
+    ? { red: true, delay: 1000 - phase }
+    : { red: false, delay: 1500 - phase };
+}
+
 // Static and Wave share 15 staggered colour columns on the GMMK 3 PRO HE 75 ANSI (LEDv104).
 // The columns below describe colours on the 80 caps in clay.glb slot order.
 // They are independent of both physical key centres and USB addresses.

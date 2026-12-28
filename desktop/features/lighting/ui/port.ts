@@ -15,6 +15,7 @@ export type State = {
 };
 export type Status = {
   Profile: number;
+  CapsKey: boolean;
   Phase: 'dry' | 'loaded' | 'pending' | 'sending' | 'sent' | 'offline' | 'failed';
   Revision: number;
   Error: string;
@@ -46,6 +47,8 @@ export type Edit = Action & { Code?: string; Zone?: number; Continue?: boolean }
 export interface LightingPort {
   videoTiming(): boolean;
   startup(): Promise<Startup>;
+  capsLock(): Promise<boolean>;
+  enableCapsKey(enabled: boolean): Promise<Status>;
   dryRun(enabled: boolean): Promise<Snapshot>;
   edit(edit: Edit): Promise<Snapshot>;
   status(): Promise<Status>;

@@ -3,7 +3,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import badgeMark from '../../../../design/splash/mark.svg';
 import { profileFinishes } from '../../../frontend/finishes';
 import { assemble, barPreview, paint, sideColour, updateLights } from './materials';
-import { ledLength, previewMoves, sideIndex, sideZ } from './preview';
+import { capsLockBlink, ledLength, previewMoves, sideIndex, sideZ } from './preview';
 
 const $ = (id: string) => document.getElementById(id)!;
 
@@ -31,12 +31,17 @@ export function keyboardView(vm: LightingViewModel, verify?: () => Promise<strin
   const lastColours: string[] = [];
   const { sin, cos, PI } = Math,
     rad = PI / 180;
+  function updatePreview(ms: number) {
+    const blink = capsLockBlink(vm.capsLockSince, ms);
+    updateLights(vm.display, vm.config.Codes, clock, vm.wave.phase(ms), vm.config.SideCodes, blink);
+    return blink;
+  }
   function draw(ms: number) {
     frame = 0;
     if (!renderer || !scene || !camera || document.hidden || $('lighting').hidden) return;
     if (then) clock += Math.min((ms - then) / 1000, 0.08);
     then = ms;
-    updateLights(vm.display, vm.config.Codes, clock, vm.wave.phase(ms), vm.config.SideCodes);
+    const blink = updatePreview(ms);
     if (vm.zone === 1) {
       for (const drawBar of bars) drawBar();
       dots.forEach((dot, i) => {
@@ -51,6 +56,8 @@ export function keyboardView(vm: LightingViewModel, verify?: () => Promise<strin
     // Cap ambient effects near 30 Hz even on a high refresh rate gaming display.
     // Input always goes through invalidate() immediately.
     if (active) nextEffect = window.setTimeout(invalidate, Math.max(0, 31 - (performance.now() - ms)));
+    // A static or unlit keyboard only needs a frame at the next blink edge.
+    else if (blink) nextEffect = window.setTimeout(invalidate, blink.delay);
   }
   function invalidate() {
     window.clearTimeout(nextEffect);
@@ -270,14 +277,28 @@ export function keyboardView(vm: LightingViewModel, verify?: () => Promise<strin
     tilt = T.MathUtils.clamp(tilt + (e.key === 'ArrowUp' ? 5 : e.key === 'ArrowDown' ? -5 : 0), 12, 87);
     setView('orbit');
   };
+  function checkCapsLock() {
+    if (!document.hidden && (!$('lighting').hidden || vm.status.CapsKey)) void vm.refreshCapsLock();
+  }
+  // Also catch a toggle made in another application while the preview is visible.
+  window.setInterval(checkCapsLock, 750);
+  window.addEventListener('focus', checkCapsLock);
+  document.addEventListener('lighting-visible', checkCapsLock);
+  document.addEventListener('keydown', (e) => {
+    if (e.code === 'CapsLock' && !e.repeat) checkCapsLock();
+  });
   document.addEventListener('visibilitychange', () => {
     then = 0;
     window.clearTimeout(nextEffect);
     cancelAnimationFrame(frame);
     frame = 0;
-    if (!document.hidden) invalidate();
+    if (!document.hidden) {
+      checkCapsLock();
+      invalidate();
+    }
   });
   vm.subscribe(update);
+  checkCapsLock();
   async function start() {
     renderer = new T.WebGLRenderer({
       canvas,
@@ -296,7 +317,7 @@ export function keyboardView(vm: LightingViewModel, verify?: () => Promise<strin
     new ResizeObserver(resize).observe(viewport);
     document.addEventListener('lighting-visible', resize);
     $('message').hidden = true;
-    updateLights(vm.display, vm.config.Codes, 0, vm.wave.phase(performance.now()), vm.config.SideCodes);
+    updatePreview(performance.now());
     renderer.render(scene, camera);
     if (verify) {
       // Check the actual embedded WebView2 and shaders, even when launched hidden.

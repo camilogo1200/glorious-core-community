@@ -13,6 +13,7 @@ type Status struct {
 	Revision int
 	Phase    string
 	Error    string
+	CapsKey  bool
 }
 type Service struct {
 	ports        Ports
@@ -27,6 +28,9 @@ type Service struct {
 	current      State
 	status       Status
 	online       bool
+	capsLock     bool
+	capsApplied  bool
+	closing      bool
 	pending      Changes
 	wake         chan struct{}
 	stop         chan struct{}
@@ -55,7 +59,17 @@ func New(ports Ports, codes []string, profile int, online bool) (*Service, error
 		return nil, err
 	}
 	s.pending.Overlay = legacy && st.needsOverlayRepair(prior, codes)
-	if !online {
+	if online {
+		indicator, err := ports.Store.Indicator(profile)
+		if err != nil {
+			return nil, err
+		}
+		s.status.CapsKey = indicator.Enabled
+		if indicator.Active {
+			// A previous session lost USB or exited before it could restore.
+			s.pending.merge(Changes{Keys: st.KeysDark(), Overlay: true})
+		}
+	} else {
 		s.status.Phase = "offline"
 	}
 	s.kick()
@@ -70,14 +84,45 @@ func (d *Changes) merge(o Changes) {
 	d.Overlay = d.Overlay || o.Overlay
 }
 func (s *Service) kick() {
-	if !s.online || !s.pending.Any() {
+	if !s.online || (!s.pending.Any() && s.capsLock == s.capsApplied) {
 		return
 	}
-	s.status.Phase = "pending"
+	if s.status.Phase != "sending" {
+		s.status.Phase = "pending"
+	}
 	select {
 	case s.wake <- struct{}{}:
 	default:
 	}
+}
+
+// Only the Windows input monitor supplies lock state. The WebView may opt
+// into the feature, but cannot simulate a physical toggle or request a frame.
+func (s *Service) CapsLockChanged(on bool) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.closing || !s.status.CapsKey || s.testing || s.dry != nil || on == s.capsLock {
+		return
+	}
+	s.capsLock = on
+	s.kick()
+}
+
+func (s *Service) EnableCapsKey(enabled bool) (Status, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if !s.online || s.closing || s.checkRecovery() != nil {
+		return s.status, fmt.Errorf("wait for an idle USB connection and leave dry run")
+	}
+	if err := s.ports.Store.SetIndicator(s.status.Profile, Indicator{Enabled: enabled, Active: s.capsApplied}); err != nil {
+		return s.status, err
+	}
+	s.status.CapsKey = enabled
+	if !enabled {
+		s.capsLock = false
+		s.kick()
+	}
+	return s.status, nil
 }
 
 func (s *Service) snapshotLocked() Snapshot {
@@ -142,7 +187,10 @@ func (s *Service) DryRun(enabled bool) (Snapshot, error) {
 	if (s.dry != nil) == enabled {
 		return s.snapshotLocked(), nil
 	}
-	if s.testing || s.status.Phase == "sending" || (s.online && s.pending.Any()) {
+	if s.capsApplied {
+		return Snapshot{}, fmt.Errorf("turn off Caps Lock before starting a dry run")
+	}
+	if s.testing || s.status.Phase == "sending" || s.status.Phase == "pending" {
 		return Snapshot{}, fmt.Errorf("finish pending lighting operations first")
 	}
 	if enabled {
@@ -229,23 +277,46 @@ func (s *Service) DisconnectForReset(reset func(int) error) error {
 		return err
 	}
 	s.online = false
+	s.capsLock, s.capsApplied, s.status.CapsKey = false, false, false
 	s.pending = Changes{}
 	s.status.Phase, s.status.Error = "offline", ""
 	return nil
 }
 func (s *Service) flush() {
 	s.mu.Lock()
-	if !s.online || !s.pending.Any() {
+	if !s.online || s.testing || s.dry != nil {
+		s.mu.Unlock()
+		return
+	}
+	indicator := Indicator{Enabled: s.status.CapsKey, Active: s.capsLock}
+	transition := s.capsLock != s.capsApplied
+	if !s.pending.Any() && !transition {
+		// A quick on/off pair can cancel during the debounce interval.
+		if s.status.Phase == "pending" {
+			s.status.Phase = "loaded"
+		}
 		s.mu.Unlock()
 		return
 	}
 	st, d, p := s.current, s.pending, s.status.Profile
+	d.CapsLock = s.capsLock
+	if transition {
+		d.merge(Changes{Keys: st.KeysDark(), Overlay: true})
+	}
+	// Journal the need to restore before a temporary write. A simultaneous
+	// profile edit has its own unsent desired state and is never auto-replayed.
+	var err error
+	if transition && indicator.Active && !s.pending.Any() {
+		err = s.ports.Store.SetIndicator(p, indicator)
+	}
 	s.pending = Changes{}
 	s.status.Phase = "sending"
 	s.mu.Unlock()
-	err := s.ports.Device.Send(p, st, d)
 	if err == nil {
-		err = s.ports.Store.MarkSent(p, st)
+		err = s.ports.Device.Send(p, st, d)
+	}
+	if err == nil {
+		err = s.ports.Store.RecordSent(p, st, indicator)
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -256,10 +327,9 @@ func (s *Service) flush() {
 		s.online = false
 		return
 	}
+	s.capsApplied = indicator.Active
 	s.status.Phase = "sent"
-	if s.pending.Any() {
-		s.status.Phase = "pending"
-	}
+	s.kick()
 }
 func (s *Service) run() {
 	defer close(s.done)
@@ -285,4 +355,11 @@ func (s *Service) run() {
 		}
 	}
 }
-func (s *Service) Close() { close(s.stop); <-s.done }
+func (s *Service) Close() {
+	s.mu.Lock()
+	s.closing = true
+	s.capsLock = false
+	s.mu.Unlock()
+	close(s.stop)
+	<-s.done
+}

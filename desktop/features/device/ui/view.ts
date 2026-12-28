@@ -6,9 +6,10 @@ export interface LightingSettings {
   readonly testing: boolean;
   readonly look: string[];
   readonly state: { light: boolean; finish: number };
-  readonly status: { Phase: string; Error: string };
+  readonly status: { Phase: string; Error: string; CapsKey: boolean };
   readonly error: string;
   setDry(on: boolean): Promise<void>;
+  enableCapsKey(on: boolean): Promise<void>;
   reapply(): Promise<void>;
   setLook(look: string[]): void;
   theme(): void;
@@ -238,6 +239,12 @@ export function device(vm: DeviceViewModel, light: LightingSettings, go: (page: 
   const icon = $('keyboardPicker').querySelector('svg')!.cloneNode(true);
   $('modelIcon').append(icon);
   let shown: Frame[] | undefined;
+  function renderCapsKey() {
+    input('capsKey').checked = light.status.CapsKey;
+    input('capsKey').disabled =
+      !vm.usbSelection || !vm.info?.Cable || vm.busy || light.dry || light.testing || light.busy ||
+      !['loaded', 'sent'].includes(light.status.Phase);
+  }
   const profile = () =>
     vm.info?.Profile
       ? vm.info.Profile + ' · ' + (vm.info.Layer === 0 ? 'Base layer' : 'Layer ' + vm.info.Layer)
@@ -324,6 +331,7 @@ export function device(vm: DeviceViewModel, light: LightingSettings, go: (page: 
     $('timerStatus').classList.toggle('warning', !!vm.error);
     $('lookMessage').textContent = vm.error;
     input('dryRun').disabled = busy || light.testing || light.busy;
+    renderCapsKey();
   }
   $('inspect').onclick = $('reloadTimers').onclick = () => void vm.scan();
   Array.from($('links').children).forEach(
@@ -336,6 +344,15 @@ export function device(vm: DeviceViewModel, light: LightingSettings, go: (page: 
   input('frameLog').onchange = () => void vm.set({ Log: input('frameLog').checked });
   $('clearFrames').onclick = () => void vm.logs(true);
   input('lightMode').onchange = () => light.theme();
+  input('capsKey').onchange = async () => {
+    try {
+      await light.enableCapsKey(input('capsKey').checked);
+      render();
+    } catch (e) {
+      $('deviceError').textContent = String(e);
+      renderCapsKey();
+    }
+  };
   input('dryRun').onchange = async () => {
     try {
       await light.setDry(input('dryRun').checked);
@@ -346,6 +363,7 @@ export function device(vm: DeviceViewModel, light: LightingSettings, go: (page: 
     }
   };
   light.subscribe(() => {
+    renderCapsKey();
     input('lightMode').checked = light.state.light;
     input('dryRun').checked = light.dry;
     for (const b of $('finish').querySelectorAll('button'))

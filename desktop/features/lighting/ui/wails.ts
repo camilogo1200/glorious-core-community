@@ -15,6 +15,8 @@ export class WailsLighting implements LightingPort {
     }
   }
   startup = () => invoke<Startup>('Startup');
+  capsLock = () => invoke<boolean>('CapsLock');
+  enableCapsKey = (enabled: boolean) => invoke<Status>('EnableCapsKey', enabled);
   dryRun = (enabled: boolean) => invoke<Snapshot>('DryRun', enabled);
   status = () => invoke<Status>('Status');
   edit = (input: Edit) => invoke<Snapshot>('Edit', input);
