@@ -50,7 +50,7 @@ func newWorkspace(db *sql.DB, bus *platform.Device, notify func(string, string) 
 	if err != nil {
 		return nil, err
 	}
-	engine, err = domain.New(domain.Ports{Store: store, Device: data.USB{Bus: bus}, Profiles: bus, Observations: store}, data.Codes(), p, online)
+	engine, err = domain.Load(domain.Ports{Store: store, Device: data.USB{Bus: bus}, Profiles: bus, Observations: store}, data.Codes(), p, online)
 	if err != nil {
 		return nil, err
 	}
@@ -114,6 +114,7 @@ func newDiscovery(db *sql.DB, path string, offline bool) (*Discovery, error) {
 	if err != nil {
 		return nil, err
 	}
+	w.engine.Start(false)
 	d.active.Store(w)
 	return d, nil
 }
@@ -432,6 +433,7 @@ func (d *Discovery) Select(id string) error {
 		}
 		d.trayMonitor = nil
 		old.engine.Close()
+		w.engine.Start(target.PreloadCaps)
 		d.active.Store(w)
 		// Selection just verified the radio link during discovery.
 		d.nextRadioCheck = time.Now().Add(radioInterval)

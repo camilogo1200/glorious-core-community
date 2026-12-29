@@ -13,6 +13,7 @@ import (
 // Target never leaves the backend. The UI gets only an opaque selection ID.
 type Target struct {
 	ID, Cable, Receiver string
+	PreloadCaps         bool
 	Mouse               string
 	Link                string
 	Level               *int
@@ -83,7 +84,7 @@ func Targets(all []hid.Info, separate bool, level func(string) *int) ([]Target, 
 	}
 	var out []Target
 	for _, c := range cables {
-		out = append(out, Target{ID: endpointID(c.Info.Path), Cable: c.Info.Path, Link: "USB cable"})
+		out = append(out, Target{ID: endpointID(c.Info.Path), Cable: c.Info.Path, Link: "USB cable", PreloadCaps: c.SupportsCapsPreload()})
 	}
 	// This board commonly reports no serial on either transport. When there
 	// is exactly one of each, let the user disambiguate two physical units.

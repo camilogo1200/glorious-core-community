@@ -35,6 +35,32 @@ func (k *Keyboard) ActiveProfile() (protocol.Profile, error) {
 	return profile, err
 }
 
+// Only the B315 revision studied in research/verify_b315.py has been
+// checked for retaining a hidden indicator across Off/Static changes.
+func (c Candidate) SupportsCapsPreload() bool {
+	return c.Link == LinkCable && c.Info.VendorID == vendorID && c.Info.ProductID == 0xb315 && c.Info.Version == 0x0104
+}
+
+// CapsProfile runs on the handle that will send the preset. Require a
+// different reply first so a previous profile response cannot pass as fresh.
+// The shorter wait is local to these reads. Keep normal write pacing.
+func (k Keyboard) CapsProfile() (protocol.Profile, error) {
+	c := Candidate{Link: k.Link, Info: k.Info}
+	if !c.SupportsCapsPreload() {
+		return protocol.Profile{}, fmt.Errorf("reselect the keyboard after a hardware change")
+	}
+	k.settle = 15 * time.Millisecond
+	payload, err := k.read(protocol.OpGetVersion)
+	if err != nil {
+		return protocol.Profile{}, err
+	}
+	version, err := protocol.ParseVersion(payload)
+	if err != nil || version != "KBv104" {
+		return protocol.Profile{}, fmt.Errorf("unexpected keyboard firmware, reselect the keyboard")
+	}
+	return k.ActiveProfile()
+}
+
 // SetOverlay intentionally keeps the two paged opcodes out of Write's raw
 // allowlist. They can only be sent as a complete, strongly typed USB update.
 func (k *Keyboard) SetOverlay(o protocol.Overlay) error {

@@ -105,6 +105,10 @@ flowchart TB
 
 The [paced sender](../../keyboard/perkey.go) waits 750 milliseconds before the overlay, 150 after each colour page and 100 after each mode page. That totals `750 + 9 × 150 + 3 × 100 = 2,400` milliseconds, excluding opening, profile checks and transfer time. This explains why rapidly sending animation frames would be impractical. It does not measure the duration of a physical flash.
 
+**Caps Lock with all zones off.** On the opted-in B315 revision 0104 the desktop sends the complete indicator table once under Off. The [firmware simulation](../../research/verify_b315.py) retained that table through four switches between black Static and Off. The first exposes the red key and the second hides it. Both leave the other keys dark. The receipt keeps the restore marker until the original table is back on the keyboard.
+
+While enabled, the native monitor samples the Windows toggle every 25 ms. An isolated toggle waits 10 ms in the queue. On the selected USB handle the app checks KBv104 and the active profile with a 15 ms wait per read. Alternating the two requests helps detect a stale profile reply. A prepared toggle sends one key preset and keeps the usual 550 ms pause **after** the write. Another toggle during that pause waits behind it. These are host timings. Visible latency needs an optical measurement.
+
 ## 5. Two special cases
 
 **Receiver charge.** The receiver shares a reply buffer and does not echo the requested opcode. [DongleBattery](../../keyboard/keyboard.go) first requests its version, then charge. The [parser](../../protocol/dongle.go) checks the minimum length, rejects version-like or unchanged replies, and bounds the level. After the report identifier, the first payload byte indicates the link and the second is the provisional level. A disconnected receiver can still hold a plausible percentage. The [battery domain](../../desktop/features/battery/domain/history.go) tests reliability separately.

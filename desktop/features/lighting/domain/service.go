@@ -30,6 +30,8 @@ type Service struct {
 	online       bool
 	capsLock     bool
 	capsApplied  bool
+	canPreload   bool
+	capsPrepared bool
 	closing      bool
 	pending      Changes
 	wake         chan struct{}
@@ -38,6 +40,17 @@ type Service struct {
 }
 
 func New(ports Ports, codes []string, profile int, online bool) (*Service, error) {
+	s, err := Load(ports, codes, profile, online)
+	if err != nil {
+		return nil, err
+	}
+	s.Start(false)
+	return s, nil
+}
+
+// Load validates a selection without starting USB work. Start it once the
+// previous editor has finished restoring its indicator on the same device.
+func Load(ports Ports, codes []string, profile int, online bool) (*Service, error) {
 	if ports.Store == nil || ports.Device == nil || ports.Observations == nil || ports.Profiles == nil {
 		return nil, fmt.Errorf("incomplete lighting ports")
 	}
@@ -72,10 +85,15 @@ func New(ports Ports, codes []string, profile int, online bool) (*Service, error
 	} else {
 		s.status.Phase = "offline"
 	}
-	s.kick()
-	go s.run()
 	return s, nil
 }
+
+func (s *Service) Start(canPreload bool) {
+	s.canPreload = canPreload
+	s.kick()
+	go s.run()
+}
+
 func (s *Service) State() State   { s.mu.Lock(); defer s.mu.Unlock(); return s.current.Copy() }
 func (s *Service) Status() Status { s.mu.Lock(); defer s.mu.Unlock(); return s.status }
 func (d *Changes) merge(o Changes) {
@@ -83,8 +101,14 @@ func (d *Changes) merge(o Changes) {
 	d.Side = d.Side || o.Side
 	d.Overlay = d.Overlay || o.Overlay
 }
+
+func (s *Service) preloadCaps() bool {
+	z := s.current.Zones
+	return s.canPreload && s.status.CapsKey && !s.closing && !z[0].On && !z[1].On && !z[2].On
+}
+
 func (s *Service) kick() {
-	if !s.online || (!s.pending.Any() && s.capsLock == s.capsApplied) {
+	if !s.online || (!s.pending.Any() && s.capsLock == s.capsApplied && s.preloadCaps() == s.capsPrepared) {
 		return
 	}
 	if s.status.Phase != "sending" {
@@ -114,14 +138,14 @@ func (s *Service) EnableCapsKey(enabled bool) (Status, error) {
 	if !s.online || s.closing || s.checkRecovery() != nil {
 		return s.status, fmt.Errorf("wait for an idle USB connection and leave dry run")
 	}
-	if err := s.ports.Store.SetIndicator(s.status.Profile, Indicator{Enabled: enabled, Active: s.capsApplied}); err != nil {
+	if err := s.ports.Store.SetIndicator(s.status.Profile, Indicator{Enabled: enabled, Active: s.capsApplied || s.capsPrepared}); err != nil {
 		return s.status, err
 	}
 	s.status.CapsKey = enabled
 	if !enabled {
 		s.capsLock = false
-		s.kick()
 	}
+	s.kick()
 	return s.status, nil
 }
 
@@ -277,7 +301,7 @@ func (s *Service) DisconnectForReset(reset func(int) error) error {
 		return err
 	}
 	s.online = false
-	s.capsLock, s.capsApplied, s.status.CapsKey = false, false, false
+	s.capsLock, s.capsApplied, s.capsPrepared, s.status.CapsKey = false, false, false, false
 	s.pending = Changes{}
 	s.status.Phase, s.status.Error = "offline", ""
 	return nil
@@ -288,8 +312,9 @@ func (s *Service) flush() {
 		s.mu.Unlock()
 		return
 	}
-	indicator := Indicator{Enabled: s.status.CapsKey, Active: s.capsLock}
-	transition := s.capsLock != s.capsApplied
+	prepare := s.preloadCaps()
+	indicator := Indicator{Enabled: s.status.CapsKey, Active: s.capsLock || prepare}
+	transition := s.capsLock != s.capsApplied || prepare != s.capsPrepared
 	if !s.pending.Any() && !transition {
 		// A quick on/off pair can cancel during the debounce interval.
 		if s.status.Phase == "pending" {
@@ -299,14 +324,18 @@ func (s *Service) flush() {
 		return
 	}
 	st, d, p := s.current, s.pending, s.status.Profile
-	d.CapsLock = s.capsLock
-	if transition {
-		d.merge(Changes{Keys: st.KeysDark(), Overlay: true})
+	d.CapsLock, d.PreloadCaps = s.capsLock, prepare
+	d.ClearPreload = s.capsPrepared && !s.capsLock && !st.KeysDark()
+	if transition || prepare {
+		// Only a pure toggle after a successful preload can reuse the table.
+		// Edits, reapply, recovery and retries always send complete pages.
+		reuse := prepare && s.capsPrepared && !d.Any()
+		d.merge(Changes{Keys: st.KeysDark(), Overlay: !reuse})
 	}
 	// Journal the need to restore before a temporary write. A simultaneous
 	// profile edit has its own unsent desired state and is never auto-replayed.
 	var err error
-	if transition && indicator.Active && !s.pending.Any() {
+	if indicator.Active && !s.capsApplied && !s.capsPrepared && (!s.pending.Any() || s.status.Revision == 0) {
 		err = s.ports.Store.SetIndicator(p, indicator)
 	}
 	s.pending = Changes{}
@@ -327,7 +356,7 @@ func (s *Service) flush() {
 		s.online = false
 		return
 	}
-	s.capsApplied = indicator.Active
+	s.capsApplied, s.capsPrepared = d.CapsLock, d.PreloadCaps
 	s.status.Phase = "sent"
 	s.kick()
 }
@@ -339,15 +368,21 @@ func (s *Service) run() {
 			s.flush()
 			return
 		case <-s.wake:
-			// Wait for slider/coalesced colour events to settle.
+			// Coalesce slider edits, but let a lock change through promptly.
 			for {
+				s.mu.Lock()
+				delay := 135 * time.Millisecond
+				if !s.pending.Any() && s.capsLock != s.capsApplied {
+					delay = 10 * time.Millisecond
+				}
+				s.mu.Unlock()
 				select {
 				case <-s.stop:
 					s.flush()
 					return
 				case <-s.wake:
 					continue
-				case <-time.After(135 * time.Millisecond):
+				case <-time.After(delay):
 					s.flush()
 				}
 				break
@@ -359,6 +394,10 @@ func (s *Service) Close() {
 	s.mu.Lock()
 	s.closing = true
 	s.capsLock = false
+	if s.dry != nil && s.capsPrepared {
+		// A simulated edit must never become the shutdown restore point.
+		s.current, s.status, s.dry = s.dry.State, s.dry.Status, nil
+	}
 	s.mu.Unlock()
 	close(s.stop)
 	<-s.done

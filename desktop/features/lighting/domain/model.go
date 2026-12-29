@@ -143,10 +143,18 @@ type Changes struct {
 	Keys, Side, Overlay bool
 	// Set only on the outgoing transaction, never by an edit or a dry run.
 	CapsLock bool
+	// Keep the red table installed behind the Off preset between toggles.
+	PreloadCaps bool
+	// Remove a hidden red table before switching the normal backlight on.
+	ClearPreload bool
+}
+
+func (d Changes) CapsPresetOnly() bool {
+	return d.PreloadCaps && d.Keys && !d.Side && !d.Overlay
 }
 
 // Indicator belongs to the USB receipt, separate from editable colours.
-// Active means an interrupted transfer may need restoring on next selection.
+// Active includes a hidden red table that still needs restoring on exit.
 type Indicator struct {
 	Enabled bool
 	Active  bool

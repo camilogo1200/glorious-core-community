@@ -185,6 +185,45 @@ func TestCapsLockFrames(t *testing.T) {
 		}
 	}
 }
+
+func TestHiddenCapsTableNeedsOnlyOnePresetPerToggle(t *testing.T) {
+	base := domain.Default()
+	for i := range base.Zones {
+		base.Zones[i].On = false
+	}
+	base.Keys["KeyA"] = domain.Light{On: true, Colour: "#00FF00", Level: 100, FX: "Static"}
+	var dev traceDevice
+	d := domain.Changes{PreloadCaps: true, Keys: true, Overlay: true}
+	if err := sendLighting(&dev, base, d); err != nil || len(dev.trace) != 13 || dev.keys.Effect != protocol.EffectOff {
+		t.Fatal("expected Off and a complete table", err, dev.trace, dev.keys)
+	}
+	table := dev.overlay
+	if table.Keys[slices.Index(Codes(), "CapsLock")] != (protocol.Pixel{Enabled: true, RGB: [3]byte{255, 0, 0}}) ||
+		table.Keys[slices.Index(Codes(), "KeyA")].Enabled || table.Side.RGB != [3]byte{128, 0, 0} {
+		t.Fatal("unexpected hidden indicator", table)
+	}
+	d.Overlay = false
+	for _, on := range []bool{true, false} {
+		d.CapsLock = on
+		dev.trace = nil
+		want := Zone(base.Zones[0])
+		if on {
+			want = protocol.Lighting{Effect: protocol.EffectStatic, Speed: 50, Brightness: 100}
+		}
+		if err := sendLighting(&dev, base, d); err != nil || !slices.Equal(dev.trace, []byte{7}) ||
+			dev.keys != want || dev.overlay != table {
+			t.Fatal("unexpected indicator traffic", on, err, dev.trace, dev.keys)
+		}
+	}
+	base.Zones[0].On = true
+	dev.trace = nil
+	d = domain.Changes{Keys: true, Overlay: true, ClearPreload: true}
+	if err := sendLighting(&dev, base, d); err != nil || len(dev.trace) != 13 ||
+		dev.trace[12] != 7 || dev.overlay != Overlay(base) || dev.keys != Zone(base.Zones[0]) {
+		t.Fatal("backlight came on before clearing the prepared table", err, dev.trace)
+	}
+}
+
 func (d *traceDevice) SetOverlay(o protocol.Overlay) error {
 	d.overlay = o
 	for _, f := range protocol.PerKeyFrames(o) {
