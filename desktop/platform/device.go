@@ -3,6 +3,7 @@ package platform
 import (
 	"fmt"
 	"gmmkctl/keyboard"
+	"gmmkctl/protocol"
 	"sync"
 	"time"
 )
@@ -103,12 +104,25 @@ func (d *Device) Cable() (*keyboard.Keyboard, int, error) {
 	if count != 1 {
 		return nil, -1, fmt.Errorf("connect exactly one GMMK 3 PRO HE 75 via USB")
 	}
+	return d.openCable((*keyboard.Keyboard).ActiveProfile)
+}
+
+// CapsCable checks the selected command channel directly. Open still checks
+// exclusive access, the exact path, USB identifiers, usage and report size.
+func (d *Device) CapsCable() (*keyboard.Keyboard, int, error) {
+	if d.Target == nil || !d.Target.PreloadCaps {
+		return nil, -1, fmt.Errorf("select a supported USB keyboard")
+	}
+	return d.openCable((*keyboard.Keyboard).CapsProfile)
+}
+
+func (d *Device) openCable(profile func(*keyboard.Keyboard) (protocol.Profile, error)) (*keyboard.Keyboard, int, error) {
 	kb, err := d.Open(keyboard.LinkCable)
 	if err != nil {
 		return nil, -1, err
 	}
 	kb.Trace = d.Activity.Trace("USB")
-	p, err := kb.ActiveProfile()
+	p, err := profile(kb)
 	if err != nil {
 		kb.Close()
 		return nil, -1, fmt.Errorf("check cable mode and close Glorious CORE: %w", err)

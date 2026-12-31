@@ -320,25 +320,64 @@ def partial_pages(rf, led):
     print("RGB[7] alone did not trigger. RGB[6:9] changed 35 unrelated RGB bytes. All 9 kept them, still paused.")
 
 
+def preset(lab, header):
+    lab.wire.clear()
+    lab.events.clear()
+    lab.rf.mem_write(0x258AC, bytes(1))  # Idle serial link
+    dispatch(lab.rf, header + bytes([255-sum(header)%256]) + bytes(55))
+    assert lab.rf.mem_read(0x200DA, 1)[0] == 1
+    assert not lab.rf.mem_read(PENDING, 1)[0]
+    for _ in range(2):
+        call(lab.rf, 0x8A0C)
+    assert lab.events == [
+        ("zone", 0x1028000+i, bytes(lab.rf.mem_read(0x238E8+i, 32)))
+        for i in range(0, 448, 32)
+    ]
+    assert lab.rf.mem_read(QUEUE, 1)[0] & 2
+    call(lab.rf, 0xEA2A)
+    call(lab.rf, 0xE3F0)
+    assert lab.wire == serial_packet(1, lab.wire[4:-1])
+    receive(lab.led, bytes(lab.wire))
+    assert not lab.led.mem_read(LED_PENDING, 1)[0]
+
+
+def caps_preload(rf, led):
+    lab = Lab(rf, led)
+    off = bytes([7, 0, 10, 20, 9, 255, 0, 255])
+    static = bytes([7, 7, 10, 20, 9, 0, 0, 0])
+    preset(lab, off)
+    # One complete red table as in the desktop adapter. Slot 3 is Caps Lock.
+    frames = list(reports(set(range(128, 158)) | {3}, 1, bytes([128, 0, 0])))
+    first = bytearray(frames[0])
+    first[8 + 3*3] = 255
+    frames[0] = bytes(first)
+    for frame in frames:
+        dispatch(lab.rf, frame)
+    packet = lab.send()
+    lab.store(packet)
+    u = lab.led
+    for step, on in enumerate((False, True, False, True, False)):
+        if step:
+            preset(lab, static if on else off)
+        assert u.mem_read(RGB, 704) == packet[4:-1]
+        u.mem_write(0x21E00, bytes([2 if on else 0]))  # Host lock bit
+        call(u, 0x5422)  # Base effect
+        call(u, 0x6B28)  # Key overrides
+        keys = u.mem_read(0x211FC, 8*21*4)
+        lit = {divmod(i, 21): bytes(keys[i*4:i*4+3]) for i in range(168) if any(keys[i*4:i*4+3])}
+        assert lit == ({(3, 0): bytes([255, 0, 0])} if on else {}), lit
+        u.mem_write(SCENE, bytes(8*21*6))
+        call(u, 0x6C2C)  # Side overrides during the lit phase
+        for i, j in lab.coords:
+            rgb = unpack_from("<HHH", u.mem_read(SCENE + (i*21+j)*6, 6))
+            assert rgb == ((128 << 7, 0, 0) if on else (0, 0, 0))
+    print("Caps Lock: one hidden table, four preset-only toggles. Only slot 3 and the bars lit.")
+
+
 def alternatives(rf, led):
     for zone in (7, 8):
         lab = Lab(rf, led)
-        header = bytes([zone, 7 if zone == 7 else 1, 10, 20, 9, 128, 64, 168])
-        dispatch(lab.rf, header + bytes([255-sum(header)%256]) + bytes(55))
-        assert lab.rf.mem_read(0x200DA, 1)[0] == 1
-        assert not lab.rf.mem_read(PENDING, 1)[0]
-        for _ in range(2):
-            call(lab.rf, 0x8A0C)
-        assert lab.events == [
-            ("zone", 0x1028000+i, bytes(lab.rf.mem_read(0x238E8+i, 32)))
-            for i in range(0, 448, 32)
-        ]
-        assert lab.rf.mem_read(QUEUE, 1)[0] & 2
-        call(lab.rf, 0xEA2A)
-        call(lab.rf, 0xE3F0)
-        assert lab.wire == serial_packet(1, lab.wire[4:-1])
-        receive(lab.led, bytes(lab.wire))
-        assert not lab.led.mem_read(LED_PENDING, 1)[0]
+        preset(lab, bytes([zone, 7 if zone == 7 else 1, 10, 20, 9, 128, 64, 168]))
     print("Both zone settings requested RF configuration storage (14 x 32 bytes), separate from type 6.")
 
     lab = Lab(rf, led)
@@ -479,6 +518,7 @@ def main():
     print("20 single RGB edits bypassed RF storage. All 20 still used LED timer pause and storage.")
     scheduling(rf, led)
     partial_pages(rf, led)
+    caps_preload(rf, led)
     alternatives(rf, led)
     ripple_bars(rf, led)
     print("Storage calls captured in memory, not executed. No USB or firmware writes.")

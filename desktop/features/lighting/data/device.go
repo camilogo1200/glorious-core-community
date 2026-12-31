@@ -69,7 +69,11 @@ func (u USB) Send(profile int, s domain.State, d domain.Changes) error {
 	}
 	u.Bus.Mu.Lock()
 	defer u.Bus.Mu.Unlock()
-	kb, p, err := u.Bus.Cable()
+	open := u.Bus.Cable
+	if d.PreloadCaps {
+		open = u.Bus.CapsCable
+	}
+	kb, p, err := open()
 	if err != nil {
 		return err
 	}
@@ -80,14 +84,20 @@ func (u USB) Send(profile int, s domain.State, d domain.Changes) error {
 	return sendLighting(kb, s, d)
 }
 
-// Keep the complete lighting transaction on one handle. The preset always
-// precedes a matrix update, even when a slider changed during the last send.
+// Keep the complete lighting transaction on one handle.
 type lightingDevice interface {
 	SetLight(protocol.Zone, protocol.Lighting) error
 	SetOverlay(protocol.Overlay) error
 }
 
 func sendLighting(kb lightingDevice, s domain.State, d domain.Changes) error {
+	// Normally presets come first. Clear the prepared table while it is
+	// still hidden so switching the lights on cannot briefly reveal red.
+	if d.ClearPreload {
+		if err := kb.SetOverlay(Overlay(s)); err != nil {
+			return err
+		}
+	}
 	if d.Keys {
 		keys := Zone(s.Zones[0])
 		if d.CapsLock && s.KeysDark() {
@@ -104,7 +114,10 @@ func sendLighting(kb lightingDevice, s domain.State, d domain.Changes) error {
 			return err
 		}
 	}
-	if d.CapsLock {
+	if d.ClearPreload || d.CapsPresetOnly() {
+		return nil
+	}
+	if d.CapsLock || d.PreloadCaps {
 		o := Overlay(s)
 		if s.KeysDark() {
 			clear(o.Keys[:])

@@ -103,11 +103,11 @@ func OpenPath(prefer Link, path string) (*Keyboard, error) {
 	if err := CheckAccess(); err != nil {
 		return nil, err
 	}
-	candidates, err := Find()
+	all, err := hid.EnumeratePath(path)
 	if err != nil {
 		return nil, err
 	}
-	return openCandidate(candidates, prefer, path, hid.Open)
+	return openCandidate(Candidates(all), prefer, path, hid.Open)
 }
 
 func openCandidate(candidates []Candidate, prefer Link, path string, open func(hid.Info) (hid.Device, error)) (*Keyboard, error) {

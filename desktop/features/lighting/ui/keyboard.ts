@@ -288,6 +288,14 @@ export function keyboardView(vm: LightingViewModel, verify?: () => Promise<strin
   document.addEventListener('keydown', (e) => {
     if (e.code === 'CapsLock' && !e.repeat) checkCapsLock();
   });
+  // An input event can arrive before Windows updates the toggle. Recheck
+  // on release or a mouse event that disagrees with the last preview.
+  document.addEventListener('keyup', (e) => {
+    if (e.code === 'CapsLock') checkCapsLock();
+  });
+  document.addEventListener('pointerdown', (e) => {
+    if (e.getModifierState('CapsLock') !== (vm.capsLockSince !== undefined)) checkCapsLock();
+  });
   document.addEventListener('visibilitychange', () => {
     then = 0;
     vm.ripples.clear();

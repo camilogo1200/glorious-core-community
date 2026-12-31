@@ -31,19 +31,21 @@ func capsLockOn() bool   { return application.InvokeSyncWithResult(readCapsLock)
 // selected USB profile until Quit, independently of preview animation.
 func (s *desktopShell) watchCapsLock(ctx context.Context, d *Discovery) {
 	s.workers.Go(func() {
-		ticker := time.NewTicker(250 * time.Millisecond)
-		defer ticker.Stop()
+		timer := time.NewTimer(0)
+		defer timer.Stop()
 		sample := make(chan bool, 1)
 		for {
 			select {
 			case <-ctx.Done():
 				return
-			case <-ticker.C:
+			case <-timer.C:
 			}
 			engine := d.active.Load().engine
 			if !engine.Status().CapsKey {
+				timer.Reset(250 * time.Millisecond)
 				continue
 			}
+			timer.Reset(25 * time.Millisecond)
 			application.InvokeAsync(func() { sample <- readCapsLock() })
 			select {
 			case <-ctx.Done():

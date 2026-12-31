@@ -89,6 +89,12 @@ func bool32(r uintptr) bool  { return uint32(r) != 0 }
 
 // Enumerate lists every present HID collection.
 func Enumerate() ([]Info, error) {
+	return EnumeratePath("")
+}
+
+// EnumeratePath still requires a present device interface. With a pinned
+// path, skip opening unrelated HID collections to query their metadata.
+func EnumeratePath(want string) ([]Info, error) {
 	var hidGUID guid
 	procGetHidGuid.Call(uintptr(unsafe.Pointer(&hidGUID)))
 
@@ -107,7 +113,7 @@ func Enumerate() ([]Info, error) {
 			break // ERROR_NO_MORE_ITEMS
 		}
 		path, err := interfacePath(set, &ifd)
-		if err != nil {
+		if err != nil || (want != "" && path != want) {
 			continue
 		}
 		info, err := describe(path)
@@ -115,6 +121,9 @@ func Enumerate() ([]Info, error) {
 			continue // some collections refuse even a query-only open
 		}
 		found = append(found, info)
+		if want != "" {
+			break
+		}
 	}
 	return found, nil
 }

@@ -1267,6 +1267,18 @@ try {
   await page.evaluate(() => sessionStorage.removeItem('capsLock'));
   await page.locator('#hint').filter({ hasText: 'Drag to orbit' }).waitFor();
   assert.equal(await page.locator('#zoneHint').innerText(), 'Follows Keys · Off');
+  // Mouse and key-release events request a fresh Windows reading. A click
+  // by itself must never manufacture a lock change.
+  await page.evaluate(() => {
+    sessionStorage.capsLock = 'on';
+    document.dispatchEvent(new PointerEvent('pointerdown', { modifierCapsLock: true }));
+  });
+  await page.locator('#zoneHint').filter({ hasText: 'Caps Lock on' }).waitFor();
+  await page.evaluate(() => {
+    sessionStorage.removeItem('capsLock');
+    document.dispatchEvent(new KeyboardEvent('keyup', { code: 'CapsLock' }));
+  });
+  await page.locator('#zoneHint').filter({ hasText: 'Follows Keys' }).waitFor();
   assert.deepEqual(await snapshot(), unlit);
   assert.equal(await page.locator('#undo').isDisabled(), true);
   // Freeze the preview clock to inspect even the fastest Ripple mid-press.
