@@ -1,11 +1,12 @@
 import { WaveClock } from './wave';
-import { barsFollowKeys } from './preview';
+import { barsFollowKeys, hasRipple, RippleClock } from './preview';
 import type { Action, Edit, Light, LightingPort, Snapshot, Startup, State, Status, Trial } from './port';
 type Selection = { zone: number; slot: number };
 type Request = { edit: Edit; selection: Selection };
 
 export class LightingViewModel {
   readonly wave: WaveClock;
+  readonly ripples = new RippleClock();
   state: State;
   look: string[] = [];
   setLook(look: string[]) {
@@ -59,6 +60,8 @@ export class LightingViewModel {
     this.poll();
   }
   private publish(next: Snapshot) {
+    if (this.state.zones.some((z, i) => hasRipple(z) !== hasRipple(next.State.zones[i])))
+      this.ripples.clear();
     this.snapshot = next;
     this.state = next.State;
     this.status = next.Status;
@@ -66,9 +69,9 @@ export class LightingViewModel {
     this.error = '';
     this.trackWave();
   }
-  get staticBarsFollowKeys() {
+  get barsInheritEffect() {
     const { zones } = this.state;
-    return zones[0].fx === 'Static' && barsFollowKeys(zones);
+    return zones[0].fx !== 'Wave' && barsFollowKeys(zones);
   }
   private trackWave() {
     const z = this.state.zones[0];
@@ -158,6 +161,10 @@ export class LightingViewModel {
   }
   get busy() {
     return this.saving || ['pending', 'sending'].includes(this.status.Phase);
+  }
+  pressKey(slot: number) {
+    if (this.state.zones.some(hasRipple)) this.ripples.press(slot, performance.now());
+    this.select(0, slot);
   }
   select(zone: number, slot = -1) {
     if (this.testing) return;

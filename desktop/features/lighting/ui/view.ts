@@ -1,4 +1,5 @@
 import type { LightingViewModel } from './viewmodel';
+import { hasRipple } from './preview';
 
 const labels = ['Keys', 'Side lights', 'Badge'];
 const hints = ['Key backlight', 'Left and right bars', 'Badge strip'];
@@ -124,7 +125,7 @@ export function bindLighting(vm: LightingViewModel) {
     const slot = Codes.indexOf(e.code);
     if (slot < 0) return;
     e.preventDefault();
-    vm.select(0, slot);
+    vm.pressKey(slot);
   });
   vm.subscribe(() => {
     const { zones, light, finish, keys, sides } = vm.state;
@@ -135,18 +136,21 @@ export function bindLighting(vm: LightingViewModel) {
     const barsOff = !zones[1].on || zones[1].level === 0;
     const customCount = [keys, sides].map((items) => Object.values(items).filter((k) => k.on).length);
     const allSidesCustom = customCount[1] === SideCodes.length;
+    const linkedBars = vm.barsInheritEffect && !allSidesCustom;
     $('sidePicker').hidden = vm.zone !== 1;
     $('sidePicker').inert = vm.testing;
-    $('hint').textContent =
-      vm.capsLockSince !== undefined
-        ? 'Caps Lock is on. The preview shows a steady red key and blinking side bars.'
-        : vm.zone === 1
-          ? barsOff
-            ? 'Turn on Side lights above 0% to see your colours.'
-            : !single && Object.keys(sides).length
-              ? 'Changing the side effect clears individual colours. You can undo this.'
-              : 'Dots show individual LED colours. The strips show how they blend.'
-          : 'Drag to orbit. Click a key or side light, or press a key to edit it.';
+    const hint = $('hint');
+    if (vm.capsLockSince !== undefined)
+      hint.textContent = 'Caps Lock is on. The preview shows a steady red key and blinking side bars.';
+    else if (vm.zone === 1 && barsOff) hint.textContent = 'Turn on Side lights above 0% to see your colours.';
+    else if (vm.zone === 1 && !single && Object.keys(sides).length)
+      hint.textContent = 'Changing the side effect clears individual colours. You can undo this.';
+    else if (hasRipple(zones[0]) && (vm.zone === 0 || (vm.zone === 1 && linkedBars)))
+      hint.textContent = zones[0].cycle
+        ? 'Press a key to preview Ripple. The light fades between presses.'
+        : 'Press a key to preview Ripple. For more colours, turn on Cycle under Keys.';
+    else if (vm.zone === 1) hint.textContent = 'Dots show individual LED colours. The strips show how they blend.';
+    else hint.textContent = 'Drag to orbit. Click a key or side light, or press a key to edit it.';
     sideButtons.forEach((b, i) => {
       const code = SideCodes[i],
         led = sides[code];
@@ -182,7 +186,7 @@ export function bindLighting(vm: LightingViewModel) {
     $('metrics').title = vm.status.Error || vm.error;
     for (const [i, zone] of zones.entries()) {
       const el = $('zones').children[i];
-      const linked = i === 1 && vm.staticBarsFollowKeys;
+      const linked = i === 1 && linkedBars;
       const pattern = linked ? zones[0] : zone;
       const rainbow = pattern.cycle || pattern.fx === 'Rainbow';
       el.classList.toggle('selected', i === vm.zone);
@@ -215,7 +219,7 @@ export function bindLighting(vm: LightingViewModel) {
         : backlight.fx === 'Static' && backlight.cycle
           ? 'Fixed rainbow'
           : backlight.fx;
-    const linkedSide = vm.zone === 1 && !single && !allSidesCustom && vm.staticBarsFollowKeys;
+    const linkedSide = vm.zone === 1 && !single && linkedBars;
     $('zoneHint').textContent =
       vm.sideLED && inheriting
         ? 'Follows Side lights'
@@ -244,7 +248,8 @@ export function bindLighting(vm: LightingViewModel) {
     input('speed').disabled = fixedSpeed;
     $('speedCard').hidden = vm.individual;
     $('speedCard').classList.toggle('dim', fixedSpeed);
-    $('speedLabel').textContent = fixedSpeed ? 'Not used by Static' : z.speed + '%';
+    $('speedLabel').textContent =
+      linkedSide && effect === 'Ripple' ? 'Uses Keys speed' : fixedSpeed ? 'Not used by Static' : z.speed + '%';
     for (const el of [input('brightness'), input('speed')]) el.style.setProperty('--p', el.value + '%');
     input('colour').value = z.colour;
     $('multiLabel').textContent = fixed ? 'Gradient' : 'Cycle';
