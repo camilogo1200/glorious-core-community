@@ -1,5 +1,5 @@
 import type { State } from './port';
-import { barsFollowKeys, staticHue, sideZ } from './preview';
+import { barsFollowKeys, rippleFade, rippleStep, staticHue, sideZ, type Ripple } from './preview';
 import { barSamples, diffuseSideLights } from './diffuser';
 import { waveBarHue, waveKeyHue } from './wave';
 import * as T from 'three';
@@ -73,6 +73,7 @@ export function updateLights(
   wavePhase: number | undefined,
   sideCodes: string[],
   capsLock?: { red: boolean },
+  pulses: readonly Ripple[] = [],
 ) {
   const linkedBars = barsFollowKeys(zones);
   for (let i = 0; i < lampCount; i++) {
@@ -129,10 +130,24 @@ export function updateLights(
         h = Math.atan2(y - 0.5, x - 0.5) / 6.283 + r - phase;
         v *= 0.3 + 0.7 * (0.5 + 0.5 * Math.cos(h * 6.283));
         break;
-      case 'Ripple':
-        h = r * 2.3 - phase;
-        v *= 0.1 + 0.9 * Math.pow(0.5 + 0.5 * Math.cos(h * 6.283), 4);
+      case 'Ripple': {
+        // Convert the normalised mesh coordinates back to key widths. Each
+        // lamp fades from the most recent wavefront that actually reached it.
+        let intensity = 0;
+        for (const pulse of pulses) {
+          const [cx, cy] = centres[pulse.slot];
+          const ring = Math.round(Math.hypot(16 * (x - cx), 6 * (y - cy)));
+          const age = pulse.age - ring * rippleStep(pattern.speed);
+          if (age < 0 || age >= rippleFade) continue;
+          const level = 1 - age / rippleFade;
+          if (level >= intensity) {
+            intensity = level;
+            h = pulse.hue + ring / 6;
+          }
+        }
+        v *= intensity * intensity;
         break;
+      }
       case 'Glorious':
       case 'Rainbow':
         h -= phase;

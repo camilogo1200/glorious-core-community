@@ -33,15 +33,16 @@ export function keyboardView(vm: LightingViewModel, verify?: () => Promise<strin
     rad = PI / 180;
   function updatePreview(ms: number) {
     const blink = capsLockBlink(vm.capsLockSince, ms);
-    updateLights(vm.display, vm.config.Codes, clock, vm.wave.phase(ms), vm.config.SideCodes, blink);
-    return blink;
+    const pulses = vm.ripples.frame(ms);
+    updateLights(vm.display, vm.config.Codes, clock, vm.wave.phase(ms), vm.config.SideCodes, blink, pulses);
+    return { blink, pulsing: pulses.length > 0 };
   }
   function draw(ms: number) {
     frame = 0;
     if (!renderer || !scene || !camera || document.hidden || $('lighting').hidden) return;
     if (then) clock += Math.min((ms - then) / 1000, 0.08);
     then = ms;
-    const blink = updatePreview(ms);
+    const { blink, pulsing } = updatePreview(ms);
     if (vm.zone === 1) {
       for (const drawBar of bars) drawBar();
       dots.forEach((dot, i) => {
@@ -55,7 +56,7 @@ export function keyboardView(vm: LightingViewModel, verify?: () => Promise<strin
     renderer.render(scene, camera);
     // Cap ambient effects near 30 Hz even on a high refresh rate gaming display.
     // Input always goes through invalidate() immediately.
-    if (active) nextEffect = window.setTimeout(invalidate, Math.max(0, 31 - (performance.now() - ms)));
+    if (active || pulsing) nextEffect = window.setTimeout(invalidate, Math.max(0, 31 - (performance.now() - ms)));
     // A static or unlit keyboard only needs a frame at the next blink edge.
     else if (blink) nextEffect = window.setTimeout(invalidate, blink.delay);
   }
@@ -289,6 +290,7 @@ export function keyboardView(vm: LightingViewModel, verify?: () => Promise<strin
   });
   document.addEventListener('visibilitychange', () => {
     then = 0;
+    vm.ripples.clear();
     window.clearTimeout(nextEffect);
     cancelAnimationFrame(frame);
     frame = 0;

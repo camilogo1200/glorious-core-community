@@ -37,12 +37,13 @@ export function staticHue(slot: number) {
 // preset remains Glorious. Never write this visual link back to the profile.
 export function barsFollowKeys([keys, bars]: Light[]) {
   if (!keys.on || keys.level === 0 || !bars.on || bars.level === 0 || !bars.cycle) return false;
-  if (keys.fx === 'Static') return bars.fx === 'Glorious';
+  if (keys.fx === 'Static' || keys.fx === 'Ripple') return bars.fx === 'Glorious';
   return keys.fx === 'Wave' && keys.cycle && (bars.fx === 'Glorious' || bars.fx === 'Wave');
 }
 
 export function previewMoves({ zones, keys, sides }: State) {
-  const moving = (l: Light) => l.on && l.level > 0 && l.fx !== 'Static';
+  // Ripple schedules frames only while a keypress is travelling across the board.
+  const moving = (l: Light) => l.on && l.level > 0 && l.fx !== 'Static' && l.fx !== 'Ripple';
   const [base, bars, badge] = zones;
   return (
     moving(base) ||
@@ -51,6 +52,39 @@ export function previewMoves({ zones, keys, sides }: State) {
     Object.values(keys).some(moving) ||
     Object.values(sides).some(moving)
   );
+}
+
+export const hasRipple = (z: Light) => z.on && z.level > 0 && z.fx === 'Ripple';
+
+// LEDv104 advances one ring every 1–21 effect ticks and fades each lamp
+// over about 100 ticks. The preview approximates the tick duration.
+const tickMs = 1.2;
+export const rippleStep = (speed: number) => (21 - Math.ceil(speed / 5)) * tickMs;
+export const rippleFade = 100 * tickMs;
+export type Ripple = { slot: number; age: number; hue: number };
+
+export class RippleClock {
+  private pulses: { slot: number; start: number }[] = [];
+
+  press(slot: number, now: number) {
+    if (this.pulses.length === 16) this.pulses.shift();
+    this.pulses.push({ slot, start: now });
+  }
+
+  clear() {
+    this.pulses.length = 0;
+  }
+
+  frame(now: number): Ripple[] {
+    // Even at the slowest setting a pulse cannot outlive the board diagonal plus its fade.
+    const lifetime = 18 * rippleStep(0) + rippleFade;
+    while (this.pulses.length && now - this.pulses[0].start >= lifetime) this.pulses.shift();
+    return this.pulses.map(({ slot, start }) => ({
+      slot,
+      age: Math.max(0, now - start),
+      hue: (start % 1000) / 1000,
+    }));
+  }
 }
 
 // The model's back edge (function row) has negative Z. Use the same ten

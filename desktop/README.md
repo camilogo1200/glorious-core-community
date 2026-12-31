@@ -79,6 +79,12 @@ The app checks the selected USB path and active profile again, then sends the re
 
 Clay, Graphite and Silver share a polished aluminium knob and a gold badge with the Glorious emblem above its LED strip. The key labels switch between dark and light ink based on keycap brightness. **Device → Appearance → Change keyboard look** lets you customise the individual materials.
 
+### Ripple and All lights
+
+**All lights** enables the saved effects. With **Keys → Ripple** and the default multicolour **Glorious** side preset, the keys and both bars light up as you type and fade to dark between presses. A static badge or individual colours can stay lit. The side tile shows **Follows Keys**. Turn on **Cycle** under **Keys** for multicoloured ripples. For continuous light, choose **Static** or **Wave** under **Keys**. Changing the key effect clears individual key colours and can be undone.
+
+The preview reacts to key presses handled by the focused Lighting editor. Clicking a key only selects it. The spread, fade and cycling colours are estimates. The [LEDv104 firmware check](../research/verify_b315.py) reproduces the idle state and both bars responding to a simulated A press without accessing USB.
+
 ### Wave timing
 
 Select **Keys**, choose **Wave** and enable **Cycle**. Leave Esc under the main effect. In Top view, follow a single red band. On the tested LEDv104 unit it moves left to right. At Esc, red is followed by orange and yellow. When Esc is red, 6 and 7 look blue or purple and Delete looks orange.

@@ -319,12 +319,50 @@ await build({
   platform: 'node',
   format: 'esm',
 });
-const { capsLockBlink, previewMoves, keyColumns, sideIndex, sideZ } =
+const { capsLockBlink, previewMoves, keyColumns, sideIndex, sideZ, RippleClock } =
   await import('./test-output/preview.mjs');
 assert.equal(keyColumns.length, codes.length);
 const still = structuredClone(fixed);
 still.zones[2].on = false;
 assert.equal(previewMoves(still), false);
+// With Ripple and the default Glorious bars, only the static badge stays lit at rest.
+const ripple = structuredClone(still);
+ripple.zones[0] = { ...ripple.zones[0], fx: 'Ripple', colour: '#FF00FF', cycle: false };
+ripple.zones[2] = { ...ripple.zones[2], on: true, level: 100, fx: 'Static' };
+assert.equal(previewMoves(ripple), false);
+const pulses = new RippleClock();
+const pulseFrame = (ms, state = ripple) => {
+  updateLights(state, codes, 0, undefined, sideCodes, undefined, pulses.frame(ms));
+  return [...paint.lamps.value.image.data];
+};
+const idle = pulseFrame(0);
+assert.ok(idle.slice(0, 400).every((v) => v === 0));
+assert.deepEqual(lamp(idle, 100), [1, 0, 1, 1]);
+const aSlot = codes.indexOf('KeyA');
+pulses.press(aSlot, 100);
+const first = pulseFrame(100);
+assert.deepEqual(lamp(first, aSlot), [1, 0, 1, 1]);
+assert.deepEqual(lamp(first, 90), [0, 0, 0, 0]);
+const spread = pulseFrame(130);
+for (const i of sideCodes.keys()) {
+  const [r, g, b] = lamp(spread, 80 + i);
+  assert.ok(r > 0 && g === 0 && b === r, sideCodes[i]);
+}
+assert.deepEqual(spread.slice(400), idle.slice(400));
+const multi = structuredClone(ripple);
+multi.zones[0].cycle = true;
+assert.ok(pulseFrame(130, multi).slice(320, 400).some((v, i) => i % 4 === 1 && v > 0));
+const slowRipple = structuredClone(ripple);
+slowRipple.zones[0].speed = 0;
+assert.deepEqual(lamp(pulseFrame(130, slowRipple), 90), [0, 0, 0, 0]);
+const accent = { ...savedV, on: true, colour: '#00FF00', level: 100 };
+const customRipple = { ...ripple, sides: { Left1: accent }, keys: { KeyA: accent } };
+for (const i of [80, aSlot]) assert.deepEqual(lamp(pulseFrame(130, customRipple), i), [0, 1, 0, 1]);
+pulses.press(vSlot, 140);
+assert.deepEqual(lamp(pulseFrame(140), vSlot), [1, 0, 1, 1]);
+assert.ok(lamp(pulseFrame(140), aSlot)[0] > 0);
+assert.deepEqual(pulseFrame(300), idle);
+assert.deepEqual(pulses.frame(800), []);
 // Recreate the three LEDv104 observations in the texture consumed by both
 // the 3D diffuser and desk. Read the individual controls independently.
 const alternatingBars = (odd, even) => {
@@ -1231,6 +1269,39 @@ try {
   assert.equal(await page.locator('#zoneHint').innerText(), 'Follows Keys · Off');
   assert.deepEqual(await snapshot(), unlit);
   assert.equal(await page.locator('#undo').isDisabled(), true);
+  // Freeze the preview clock to inspect even the fastest Ripple mid-press.
+  await page.clock.install();
+  await page.evaluate((state) => {
+    localStorage.snapshot = JSON.stringify(state);
+  }, ripple);
+  await page.reload();
+  await page.locator('#lighting').waitFor();
+  await page.locator('#message').waitFor({ state: 'hidden' });
+  await page.locator('#master').uncheck();
+  await page.waitForFunction(() => !window.editPending);
+  await page.locator('#master').check();
+  assert.deepEqual(await snapshot(), ripple);
+  assert.match(await zone(1).innerText(), /Follows Keys/);
+  assert.match(await page.locator('#hint').innerText(), /preview Ripple/);
+  await zone(1).click();
+  assert.equal(await page.locator('#zoneHint').innerText(), 'Follows Keys · Ripple');
+  assert.equal(await page.locator('#speedLabel').innerText(), 'Uses Keys speed');
+  await waitForBars(0);
+  await page.clock.pauseAt(new Date(Date.now() + 2000));
+  await shot('ripple-idle');
+  await page.keyboard.press('a');
+  assert.equal(await page.locator('#zoneTitle').innerText(), 'A');
+  await zone(1).evaluate((b) => b.click());
+  await page.clock.runFor(60);
+  const colours = await page.locator('#sidePicker i').evaluateAll((dots) =>
+    dots.map((dot) => dot.style.backgroundColor),
+  );
+  assert.equal(colours.length, 20);
+  for (const colour of colours) assert.match(colour, /^rgb\(([1-9]\d*), 0, \1\)$/);
+  await shot('ripple-press');
+  await page.clock.runFor(700);
+  await waitForBars(0);
+  assert.deepEqual(await snapshot(), ripple);
   assert.deepEqual(errors, []);
   console.log(
     'Keyboard, brightness, independent keys, inheritance, shader, global effect reset, undo, reload, trial, restore, theme, battery estimates, history, sleep, device preferences, dry run, compact display, queued multi-key edits, Wave timing, edge colours and all 20 side LEDs passed.',

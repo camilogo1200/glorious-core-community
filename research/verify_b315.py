@@ -386,6 +386,55 @@ def alternatives(rf, led):
     print("Internal type 8 changed a single base colour in Static without the overlay save flag.")
 
 
+def ripple_bars(rf, led):
+    """Sample the base matrix and inherited bar colours, before physical diffusion."""
+    magenta = bytes.fromhex("ff 00 ff")
+    badge = {(0, 14): magenta}
+    for mode in (9, 8):  # Fixed colour, then Cycle
+        lab = Lab(rf, led)
+        u = lab.led
+
+        def render():
+            call(u, 0x5422)
+            call(u, 0x6B28)
+            pixels = u.mem_read(0x211FC, 8*21*4)
+            return {divmod(i, 21): bytes(pixels[i*4:i*4+3]) for i in range(168)
+                    if any(pixels[i*4:i*4+3])}
+
+        # All lights on with only the badge set to a static colour.
+        for frame in reports({158}, 1, magenta):
+            dispatch(lab.rf, frame)
+        lab.store(lab.send())
+        # Send the Ripple and Glorious presets over the emulated serial link.
+        for header in (bytes([7, 8, 0, 20, mode]) + magenta, bytes([8, 1, 10, 20, 8, 255, 0, 0])):
+            lab.wire.clear()
+            lab.rf.mem_write(0x258AC, bytes(1))
+            dispatch(lab.rf, header + bytes([255-sum(header)%256]) + bytes(55))
+            for routine in (0x8A0C, 0x8A0C, 0xEA2A, 0xE3F0):
+                call(lab.rf, routine)
+            assert lab.wire == serial_packet(1, lab.wire[4:-1])
+            receive(u, bytes(lab.wire))
+            assert not u.mem_read(LED_PENDING, 1)[0]
+        assert render() == badge
+        # Simulated matrix event for A, column 1, row 3. No host input.
+        receive(u, serial_packet(4, bytes([0, 8]) + bytes(20)))
+        assert (3, 1) in render()
+        receive(u, serial_packet(4, bytes(22)))
+        for _ in range(22):
+            lit = render()
+        for side in (lab.coords[:10], lab.coords[10:]):
+            colours = [lit[pos] for pos in side if pos in lit]
+            assert colours
+            if mode == 9:
+                assert all(r == b > 0 and g == 0 for r, g, b in colours)
+            else:
+                assert any(g > 0 or r != b for r, g, b in colours)
+        for _ in range(105):
+            last = render()
+        assert last == badge
+    print("Ripple: badge only at rest, both bars react to A in fixed and Cycle modes.")
+
+
 def main():
     if not __debug__:
         raise RuntimeError("Run with assertions enabled")
@@ -431,6 +480,7 @@ def main():
     scheduling(rf, led)
     partial_pages(rf, led)
     alternatives(rf, led)
+    ripple_bars(rf, led)
     print("Storage calls captured in memory, not executed. No USB or firmware writes.")
 
 
